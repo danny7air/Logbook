@@ -5,6 +5,8 @@ let cfg={...DEF,...L('cfg',{url:'',token:''})},log=L('log',[]),pend=L('pend',[])
 const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
 let ym=today().slice(0,7);
 // 시트 컬럼과 같은 이름의 입력칸 (#f_키). pfto/pfld 값: ''=없음, '1'=주간, '1n'=야간
+const TIMEK=['ro','ri','to','ld'],tv=v=>{const m=/^(\d+):(\d+)/.exec(v||'');return m?m[1].padStart(2,'0')+':'+m[2]:''};
+let rwy={};
 const TK=['flt','date','reg','dep','arr','div','ro','ri','to','ld','night','inst','rwy','ga','pfto','pfld','ma','crew'];
 let types=L('types2',{main:['ILS','RNP','VISUAL'],etc:['ILS_PRM','LOC','VOR','LDA','CIRCLING']}),apprSel='',etcOpen=false,routes=L('routes',{});
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -72,15 +74,16 @@ function updDur(){
 function openForm(r){
  cur=r?{pid:r.pid,row:r.pid?null:r.row}:{};
  $('#ftitle').textContent=r?(r.flt+' 수정'):'새 비행';
- TK.forEach(k=>$('#f_'+k).value=r?r[k]||'':'');
+ TK.forEach(k=>{let v=r?r[k]||'':'';if(TIMEK.includes(k)||k=='night'||k=='inst')v=tv(v);$('#f_'+k).value=v});
  const ap=parseAppr(r&&r.appr);apprSel=ap.type;etcOpen=types.etc.includes(apprSel);renderAppr();$('#f_apprRwy').value=ap.rwy;
  if(!r)$('#f_date').value=today();
  $('#gpxr').textContent='';
  $('#brefill').classList.toggle('hide',!(r&&cur.row));
- updDur();show('vform');
+ updDur();sugRw();show('vform');grow();
 }
 function readForm(){
  const e={};TK.forEach(k=>e[k]=$('#f_'+k).value.trim());
+ TIMEK.forEach(k=>{if(e[k])e[k]+='Z'});
  e.flt=e.flt.toUpperCase().replace(/\s/g,'');e.dep=e.dep.toUpperCase();e.arr=e.arr.toUpperCase();
  e.appr=(apprSel+' '+$('#f_apprRwy').value.trim().toUpperCase()).trim();
  return e;
@@ -194,7 +197,7 @@ $('#gpxf').onchange=async e=>{
  const f=e.target.files[0];if(!f)return;
  try{
   const r=analyze(parseGpx(await f.text()),cfg);
-  ['ro','to','ld','ri'].forEach(k=>{if(r[k])$('#f_'+k).value=r[k]});
+  ['ro','to','ld','ri'].forEach(k=>{if(r[k])$('#f_'+k).value=r[k].replace('Z','')});
   $('#gpxr').textContent=r.msg;updDur();
  }catch(err){$('#gpxr').textContent='⚠ '+err.message}
  e.target.value='';
@@ -202,8 +205,24 @@ $('#gpxf').onchange=async e=>{
 ['ro','ri','to','ld'].forEach(k=>$('#f_'+k).addEventListener('input',updDur));
 $('#f_flt').addEventListener('change',()=>{
  const r=routes[$('#f_flt').value.trim().toUpperCase().replace(/\s/g,'')];
- if(r&&!$('#f_dep').value&&!$('#f_arr').value){$('#f_dep').value=r.dep;$('#f_arr').value=r.arr}
+ if(r&&!$('#f_dep').value&&!$('#f_arr').value){$('#f_dep').value=r.dep;$('#f_arr').value=r.arr;sugRw()}
 });
+function grow(){const t=$('#f_crew');t.style.height='auto';t.style.height=t.scrollHeight+'px'}
+$('#f_crew').addEventListener('input',grow);
+// 공항 코드(IATA/ICAO)로 활주로 후보 표시: runways.json (OurAirports, 공개 데이터)
+function sugRw(){
+ [['TO','dep','rwy'],['LD','arr','apprRwy']].forEach(([id,ap,inp])=>{
+  const list=rwy[$('#f_'+ap).value.trim().toUpperCase()]||[],cur=$('#f_'+inp).value.trim().toUpperCase(),el=$('#sug'+id);
+  el.innerHTML=list.length?`<span class="cap">${id=='TO'?'T/O':'L/D'}</span>`+list.map(x=>`<button type="button" data-v="${x}" class="${x==cur?'on':''}">${x}</button>`).join(''):'';
+  el.classList.toggle('hide',!list.length);
+ });
+}
+[['sugTO','rwy'],['sugLD','apprRwy']].forEach(([id,inp])=>$('#'+id).onclick=e=>{
+ const b=e.target.closest('button');if(!b)return;const i=$('#f_'+inp);
+ i.value=i.value.trim().toUpperCase()==b.dataset.v?'':b.dataset.v;sugRw();
+});
+['dep','arr','rwy','apprRwy'].forEach(k=>$('#f_'+k).addEventListener('input',sugRw));
+fetch('runways.json').then(r=>r.json()).then(j=>{rwy=j;sugRw()}).catch(()=>{});
 $('#bfr').onclick=()=>{
  const f=$('#f_flt').value.trim().toUpperCase().replace(/\s/g,'');
  if(!f)return alert('편명을 먼저 입력하세요');
