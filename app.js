@@ -91,6 +91,7 @@ function readForm(){
  const e={};TK.forEach(k=>e[k]=$('#f_'+k).value.trim());
  TIMEK.forEach(k=>{if(e[k])e[k]+='Z'});
  e.flt=e.flt.toUpperCase().replace(/\s/g,'');e.dep=e.dep.toUpperCase();e.arr=e.arr.toUpperCase();
+ e.reg=e.reg.toUpperCase();e.rwy=e.rwy.toUpperCase();e.div=e.div.toUpperCase();e.ga=e.ga.toUpperCase();
  e.appr=(apprSel+' '+$('#f_apprRwy').value.trim().toUpperCase()).trim();
  return e;
 }
