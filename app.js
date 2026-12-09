@@ -90,8 +90,7 @@ function openForm(r){
 function readForm(){
  const e={};TK.forEach(k=>e[k]=$('#f_'+k).value.trim());
  TIMEK.forEach(k=>{if(e[k])e[k]+='z'});
- e.flt=e.flt.toUpperCase().replace(/\s/g,'');e.dep=e.dep.toUpperCase();e.arr=e.arr.toUpperCase();
- e.reg=e.reg.toUpperCase();e.rwy=e.rwy.toUpperCase();e.div=e.div.toUpperCase();e.ga=e.ga.toUpperCase();
+ e.flt=e.flt.toUpperCase().replace(/\s/g,'');e.dep=e.dep.toUpperCase();e.arr=e.arr.toUpperCase();e.reg=e.reg.toUpperCase();e.rwy=e.rwy.toUpperCase();
  e.appr=(apprSel+' '+$('#f_apprRwy').value.trim().toUpperCase()).trim();
  return e;
 }
@@ -213,35 +212,35 @@ $('#gpxf').onchange=async e=>{
  e.target.value='';
 };
 ['ro','ri','to','ld'].forEach(k=>$('#f_'+k).addEventListener('input',updDur));
-// Night/INST: 비어 있을 때 시간 휠이 00:00부터 시작 (고르지 않고 닫으면 다시 빈칸)
-['night','inst'].forEach(k=>{const el=$('#f_'+k);
+// 시간 칸: 비어 있을 때 시간 휠이 00:00부터 시작 (고르지 않고 닫으면 다시 빈칸)
+['ro','to','ld','ri','night','inst'].forEach(k=>{const el=$('#f_'+k);
  el.addEventListener('focus',()=>{if(!el.value){el.value='00:00';el.dataset.e='1'}});
  el.addEventListener('input',()=>{el.dataset.e='0'});
  el.addEventListener('blur',()=>{if(el.dataset.e=='1'&&el.value=='00:00')el.value='';el.dataset.e='0'});
 });
 $('#f_flt').addEventListener('change',()=>{
  const r=routes[$('#f_flt').value.trim().toUpperCase().replace(/\s/g,'')];
- if(r&&!$('#f_dep').value&&!$('#f_arr').value){$('#f_dep').value=r.dep;$('#f_arr').value=r.arr;rwSync()}
+ if(r&&!$('#f_dep').value&&!$('#f_arr').value){$('#f_dep').value=r.dep;$('#f_arr').value=r.arr}
 });
 function grow(){const t=$('#f_crew');t.style.height='auto';t.style.height=t.scrollHeight+'px'}
 $('#f_crew').addEventListener('input',grow);
 // 공항 코드(IATA/ICAO)로 활주로 드롭다운: runways.json (OurAirports, 공개 데이터). 마지막 항목 "직접입력"
-function rwSync(){
- [['rwy','dep'],['apprRwy','arr']].forEach(([k,ap])=>{
-  const s=$('#s_'+k),inp=$('#f_'+k),v=inp.value.trim().toUpperCase(),list=rwy[$('#f_'+ap).value.trim().toUpperCase()]||[];
-  if(!list.length){s.classList.add('hide');inp.classList.remove('hide');return}
-  s.classList.remove('hide');
-  s.innerHTML='<option value="">선택</option>'+list.map(x=>`<option>${x}</option>`).join('')+'<option value="__x">직접입력</option>';
-  s.value=list.includes(v)?v:((v||s.dataset.x=='1')?'__x':'');
-  inp.classList.toggle('hide',s.value!='__x');
- });
+const RW={rwy:'dep',apprRwy:'arr'};
+// 활주로 칸은 DEP/ARR 입력과 연결하지 않고, 칸을 열거나 누를 때 그 시점의 공항 코드로 목록을 만듦
+function rwOne(k){
+ const s=$('#s_'+k),inp=$('#f_'+k),v=inp.value.trim().toUpperCase(),list=rwy[$('#f_'+RW[k]).value.trim().toUpperCase()]||[],key=list.join();
+ s.classList.remove('hide');
+ if(s.dataset.k!==key){s.dataset.k=key;s.innerHTML='<option value="">선택</option>'+list.map(x=>`<option>${x}</option>`).join('')+'<option value="__x">직접입력</option>'}
+ s.value=list.includes(v)?v:((v||s.dataset.x=='1')?'__x':'');
+ inp.classList.toggle('hide',s.value!='__x');
 }
+const rwSync=()=>Object.keys(RW).forEach(rwOne);
+Object.keys(RW).forEach(k=>$('#s_'+k).addEventListener('pointerdown',()=>rwOne(k)));
 ['rwy','apprRwy'].forEach(k=>$('#s_'+k).onchange=e=>{
  const s=e.target,inp=$('#f_'+k);
  if(s.value=='__x'){s.dataset.x='1';inp.classList.remove('hide');inp.focus()}
  else{s.dataset.x='0';inp.value=s.value;inp.classList.add('hide')}
 });
-['dep','arr'].forEach(k=>$('#f_'+k).addEventListener('input',rwSync));
 fetch('runways.json').then(r=>r.json()).then(j=>{rwy=j;rwSync()}).catch(()=>{});
 // 제목을 누르면 로그북(시트) 선택
 $('#btitle').onclick=()=>{
