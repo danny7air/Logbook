@@ -6,7 +6,7 @@ const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOStr
 let ym=today().slice(0,7);
 // 시트 컬럼과 같은 이름의 입력칸 (#f_키). pfto/pfld 값: ''=없음, '1'=주간, '1n'=야간
 const TK=['flt','date','reg','dep','arr','div','ro','ri','to','ld','night','inst','rwy','ga','pfto','pfld','ma','crew'];
-let types=L('types',['ILS','ILS PRM','LOC','VOR','RNP','LDA','VISUAL','CIRCLING']);
+let types=L('types2',{main:['ILS','RNP','VISUAL'],etc:['ILS_PRM','LOC','VOR','LDA','CIRCLING']}),apprSel='',etcOpen=false;
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2);
 const mins=t=>{const m=/^(\d+):(\d+)/.exec(t||'');return m?+m[1]*60+ +m[2]:null};
@@ -17,16 +17,24 @@ const sum=a=>hm(a.reduce((s,t)=>s+(mins(t)||0),0));
 // 예전 "활주로 방식" 순서나 활주로만 있는 값도 허용
 function parseAppr(s){
  s=(s||'').trim();const up=s.toUpperCase();
- const ts=[...types].sort((a,b)=>b.length-a.length);
+ const ts=[...types.main,...types.etc].sort((a,b)=>b.length-a.length);
  const f=ts.find(x=>up==x.toUpperCase()||up.startsWith(x.toUpperCase()+' '));
  if(f)return{type:f,rwy:s.slice(f.length).trim()};
  const e=ts.find(x=>up.endsWith(' '+x.toUpperCase()));
  if(e)return{type:e,rwy:s.slice(0,-e.length).trim()};
  return{type:'',rwy:s};
 }
-function fillTypes(){
- $('#f_apprType').innerHTML='<option value="">선택</option>'+types.map(t=>`<option>${esc(t)}</option>`).join('');
+function renderAppr(){
+ const b=t=>`<button type="button" data-t="${esc(t)}" class="${apprSel==t?'on':''}">${esc(t)}</button>`;
+ $('#apprBtns').innerHTML=types.main.map(b).join('')+`<button type="button" data-etc="1" class="${types.etc.includes(apprSel)?'on':''}">etc</button>`;
+ $('#apprEtc').innerHTML=types.etc.map(b).join('');
+ $('#apprEtc').classList.toggle('hide',!etcOpen);
 }
+$('#apprBox').onclick=e=>{
+ const t=e.target.closest('button');if(!t)return;
+ if(t.dataset.etc)etcOpen=!etcOpen;else apprSel=apprSel==t.dataset.t?'':t.dataset.t;
+ renderAppr();
+};
 function applyTheme(){
  document.documentElement.dataset.theme=theme;
  $('#btheme').textContent=theme=='dark'?'☀':'☾';
@@ -65,7 +73,7 @@ function openForm(r){
  cur=r?{pid:r.pid,row:r.pid?null:r.row}:{};
  $('#ftitle').textContent=r?(r.flt+' 수정'):'새 비행';
  TK.forEach(k=>$('#f_'+k).value=r?r[k]||'':'');
- const ap=parseAppr(r&&r.appr);$('#f_apprType').value=ap.type;$('#f_apprRwy').value=ap.rwy;
+ const ap=parseAppr(r&&r.appr);apprSel=ap.type;etcOpen=types.etc.includes(apprSel);renderAppr();$('#f_apprRwy').value=ap.rwy;
  if(!r)$('#f_date').value=today();
  $('#gpxr').textContent='';
  $('#brefill').classList.toggle('hide',!(r&&cur.row));
@@ -74,7 +82,7 @@ function openForm(r){
 function readForm(){
  const e={};TK.forEach(k=>e[k]=$('#f_'+k).value.trim());
  e.flt=e.flt.toUpperCase().replace(/\s/g,'');
- e.appr=($('#f_apprType').value+' '+$('#f_apprRwy').value.trim().toUpperCase()).trim();
+ e.appr=(apprSel+' '+$('#f_apprRwy').value.trim().toUpperCase()).trim();
  return e;
 }
 function save(refill){
@@ -109,7 +117,7 @@ async function sync(){
   }
   status('기록 불러오는 중…');
   const lr=await call('list',{},20000);log=lr.rows;S('log',log);
-  if(lr.types&&lr.types.length){types=lr.types;S('types',types);fillTypes()}
+  if(lr.types&&lr.types.main&&lr.types.main.length){types=lr.types;S('types2',types);renderAppr()}
   last=new Date().toLocaleString('ko-KR',{hour12:false});S('last',last);render();
  }catch(e){status('⚠ '+e.message)}
  finally{busy=false;$('#bsync').disabled=false}
@@ -216,4 +224,4 @@ $('#bcs').onclick=()=>{
 };
 addEventListener('online',()=>status('신호 감지됨 — 연결이 안정되면 동기화를 누르세요'));
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
-applyTheme();fillTypes();render();if(!cfg.url)openCfg();
+applyTheme();renderAppr();render();if(!cfg.url)openCfg();

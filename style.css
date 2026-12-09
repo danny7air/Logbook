@@ -46,3 +46,8 @@ input.tm{color:var(--tm);padding:0 6px;font-size:14px}
 .dur{display:flex;gap:18px;font-size:13px;color:var(--mute);margin-top:6px}
 .dur b{color:var(--tm);font-weight:500}
 .note{font-size:12px;color:var(--mute);white-space:pre-wrap;margin-top:8px}
+.full{grid-column:1/-1}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1 1 auto;font-family:var(--mono);padding:0 12px}
+.seg button.on{background:var(--acc);border-color:var(--acc);color:var(--onacc);font-weight:600}
+#apprEtc{margin-top:6px}
