@@ -1,7 +1,8 @@
 const $=s=>document.querySelector(s);
 const L=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},S=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 const DEF={vro:10,vto:60,vld:150,vri:10,hold:3};
-let cfg={...DEF,...L('cfg',{url:'',token:''})},log=L('log',[]),pend=L('pend',[]),last=L('last',''),theme=L('theme','dark'),cur={},busy=false;
+let cfg={...DEF,...L('cfg',{url:'',token:''})},books=L('books',['LOG']),book=L('book','LOG'),logs=L('logs',null)||{[L('book','LOG')]:L('log',[])},log,pend=L('pend',[]),last=L('last',''),theme=L('theme','dark'),cur={},busy=false;
+log=logs[book]||[];
 const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
 let ym=today().slice(0,7);
 // 시트 컬럼과 같은 이름의 입력칸 (#f_키). pfto/pfld 값: ''=없음, '1'=주간, '1n'=야간
@@ -43,15 +44,19 @@ function applyTheme(){
  $('meta[name=theme-color]').content=theme=='dark'?'#0d1620':'#f3f5f7';
 }
 function show(v){['vlist','vform','vcfg'].forEach(x=>$('#'+x).classList.toggle('hide',x!==v));scrollTo(0,0)}
+const pb=p=>p.book||books[0];
+const saveLog=()=>{logs[book]=log;S('logs',logs)};
+function setBook(b){book=b;S('book',b);log=logs[b]||[];render();if(!logs[b])status('이 로그북은 아직 불러오지 않았습니다 — 동기화를 누르세요')}
 function status(extra){$('#st').textContent=extra||`대기 ${pend.length}건 · 마지막 동기화 ${last||'없음'}`}
 function items(){
- const a=pend.filter(p=>p.type=='add').map(p=>({...p.entry,block:diff(p.entry.ro,p.entry.ri),air:diff(p.entry.to,p.entry.ld),pid:p.id,wait:1}));
- const b=[...log].reverse().map(r=>({...r,wait:pend.some(p=>p.type=='update'&&p.row==r.row)}));
+ const a=pend.filter(p=>p.type=='add'&&pb(p)==book).map(p=>({...p.entry,block:diff(p.entry.ro,p.entry.ri),air:diff(p.entry.to,p.entry.ld),pid:p.id,wait:1}));
+ const b=[...log].reverse().map(r=>({...r,wait:pend.some(p=>p.type=='update'&&p.row==r.row&&pb(p)==book)}));
  return [...a.reverse(),...b];
 }
 const pfTag=(l,v)=>v?`<span class="pf">${l} <i class="chip${v=='1n'?' n':''}">PF</i></span>`:'';
 function render(){
  const [y,m]=ym.split('-');
+ $('#bname').textContent=book;
  $('#mlabel').textContent=`${y}년 ${+m}월`;
  const it=items().filter(r=>(r.date||'').slice(0,7)==ym);
  $('#msum').textContent=`${it.length}편 · Block ${sum(it.map(r=>r.block))} · Air ${sum(it.map(r=>r.air))} · 야간 ${sum(it.map(r=>r.night))}`;
@@ -79,7 +84,8 @@ function openForm(r){
  if(!r)$('#f_date').value=today();
  $('#gpxr').textContent='';
  $('#brefill').classList.toggle('hide',!(r&&cur.row));
- updDur();sugRw();show('vform');grow();
+ ['rwy','apprRwy'].forEach(k=>$('#s_'+k).dataset.x='0');
+ updDur();rwSync();show('vform');grow();
 }
 function readForm(){
  const e={};TK.forEach(k=>e[k]=$('#f_'+k).value.trim());
@@ -92,19 +98,20 @@ function save(refill){
  const e=readForm();if(!e.flt||!e.date)return alert('편명과 날짜를 입력하세요');
  if(cur.pid){pend.find(p=>p.id==cur.pid).entry=e}
  else if(cur.row){
-  pend=pend.filter(p=>!(p.type=='update'&&p.row==cur.row));pend.push({id:uid(),type:'update',row:cur.row,entry:e,refill:!!refill});
+  pend=pend.filter(p=>!(p.type=='update'&&p.row==cur.row&&pb(p)==book));pend.push({id:uid(),type:'update',book,row:cur.row,entry:e,refill:!!refill});
   const r=log.find(x=>x.row==cur.row);Object.assign(r,e,{block:diff(e.ro,e.ri),air:diff(e.to,e.ld)});
- }else pend.push({id:uid(),type:'add',entry:e});
+ }else pend.push({id:uid(),type:'add',book,entry:e});
  if(e.flt&&e.dep&&e.arr){routes[e.flt]={dep:e.dep,arr:e.arr};S('routes',routes)}
- S('pend',pend);S('log',log);ym=e.date.slice(0,7);render();show('vlist');
+ S('pend',pend);saveLog();ym=e.date.slice(0,7);render();show('vlist');
 }
 async function call(action,body,ms){
  const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
  try{
   const q=action=='ping'||action=='list';
-  const r=q?await fetch(`${cfg.url}?token=${encodeURIComponent(cfg.token)}&action=${action}`,{signal:c.signal})
+  const r=q?await fetch(`${cfg.url}?token=${encodeURIComponent(cfg.token)}&action=${action}&sheet=${encodeURIComponent((body&&body.sheet)||'')}`,{signal:c.signal})
           :await fetch(cfg.url,{method:'POST',signal:c.signal,body:JSON.stringify({token:cfg.token,action,...body})});
-  const j=await r.json();if(!j.ok)throw new Error(j.error);return j;
+  let j;try{j=await r.json()}catch{throw Object.assign(new Error('서버 응답이 올바르지 않음 (웹앱 URL이 /exec 인지, 배포 액세스가 "모든 사용자"인지 확인)'),{server:1})}
+  if(!j.ok)throw Object.assign(new Error('서버: '+j.error),{server:1});return j;
  }finally{clearTimeout(t)}
 }
 async function sync(){
@@ -112,15 +119,17 @@ async function sync(){
  busy=true;$('#bsync').disabled=true;
  try{
   status('통신 확인 중…');
-  try{await call('ping',{},8000)}catch(e){throw new Error('통신 안 됨 (비행기 모드/신호 확인 후 다시 누르세요)')}
+  try{await call('ping',{},15000)}catch(e){throw new Error(e.server?e.message:'통신 실패: '+(e.name=='AbortError'?'시간 초과(15초)':e.message)+' — 웹앱 URL과 배포 설정을 확인하세요')}
   const list=[...pend];let i=0;
   for(const p of list){
    status(`전송 중 ${++i}/${list.length} (항공 데이터 조회 포함)`);
-   await call(p.type,p.type=='add'?{entry:p.entry}:{row:p.row,entry:p.entry,refill:p.refill},45000);
+   await call(p.type,p.type=='add'?{sheet:pb(p),entry:p.entry}:{sheet:pb(p),row:p.row,entry:p.entry,refill:p.refill},45000);
    pend=pend.filter(x=>x.id!=p.id);S('pend',pend);
   }
   status('기록 불러오는 중…');
-  const lr=await call('list',{},20000);log=lr.rows;S('log',log);
+  const lr=await call('list',{sheet:book},20000);
+  if(lr.books&&lr.books.length){books=lr.books;S('books',books)}
+  if(lr.book)book=lr.book;S('book',book);log=lr.rows;saveLog();
   if(lr.routes){routes=lr.routes;S('routes',routes)}
   if(lr.types&&lr.types.main&&lr.types.main.length){types=lr.types;S('types2',types);renderAppr()}
   last=new Date().toLocaleString('ko-KR',{hour12:false});S('last',last);render();
@@ -205,24 +214,36 @@ $('#gpxf').onchange=async e=>{
 ['ro','ri','to','ld'].forEach(k=>$('#f_'+k).addEventListener('input',updDur));
 $('#f_flt').addEventListener('change',()=>{
  const r=routes[$('#f_flt').value.trim().toUpperCase().replace(/\s/g,'')];
- if(r&&!$('#f_dep').value&&!$('#f_arr').value){$('#f_dep').value=r.dep;$('#f_arr').value=r.arr;sugRw()}
+ if(r&&!$('#f_dep').value&&!$('#f_arr').value){$('#f_dep').value=r.dep;$('#f_arr').value=r.arr;rwSync()}
 });
 function grow(){const t=$('#f_crew');t.style.height='auto';t.style.height=t.scrollHeight+'px'}
 $('#f_crew').addEventListener('input',grow);
-// 공항 코드(IATA/ICAO)로 활주로 후보 표시: runways.json (OurAirports, 공개 데이터)
-function sugRw(){
- [['TO','dep','rwy'],['LD','arr','apprRwy']].forEach(([id,ap,inp])=>{
-  const list=rwy[$('#f_'+ap).value.trim().toUpperCase()]||[],cur=$('#f_'+inp).value.trim().toUpperCase(),el=$('#sug'+id);
-  el.innerHTML=list.length?`<span class="cap">${id=='TO'?'T/O':'L/D'}</span>`+list.map(x=>`<button type="button" data-v="${x}" class="${x==cur?'on':''}">${x}</button>`).join(''):'';
-  el.classList.toggle('hide',!list.length);
+// 공항 코드(IATA/ICAO)로 활주로 드롭다운: runways.json (OurAirports, 공개 데이터). 마지막 항목 "직접입력"
+function rwSync(){
+ [['rwy','dep'],['apprRwy','arr']].forEach(([k,ap])=>{
+  const s=$('#s_'+k),inp=$('#f_'+k),v=inp.value.trim().toUpperCase(),list=rwy[$('#f_'+ap).value.trim().toUpperCase()]||[];
+  if(!list.length){s.classList.add('hide');inp.classList.remove('hide');return}
+  s.classList.remove('hide');
+  s.innerHTML='<option value="">선택</option>'+list.map(x=>`<option>${x}</option>`).join('')+'<option value="__x">직접입력</option>';
+  s.value=list.includes(v)?v:((v||s.dataset.x=='1')?'__x':'');
+  inp.classList.toggle('hide',s.value!='__x');
  });
 }
-[['sugTO','rwy'],['sugLD','apprRwy']].forEach(([id,inp])=>$('#'+id).onclick=e=>{
- const b=e.target.closest('button');if(!b)return;const i=$('#f_'+inp);
- i.value=i.value.trim().toUpperCase()==b.dataset.v?'':b.dataset.v;sugRw();
+['rwy','apprRwy'].forEach(k=>$('#s_'+k).onchange=e=>{
+ const s=e.target,inp=$('#f_'+k);
+ if(s.value=='__x'){s.dataset.x='1';inp.classList.remove('hide');inp.focus()}
+ else{s.dataset.x='0';inp.value=s.value;inp.classList.add('hide')}
 });
-['dep','arr','rwy','apprRwy'].forEach(k=>$('#f_'+k).addEventListener('input',sugRw));
-fetch('runways.json').then(r=>r.json()).then(j=>{rwy=j;sugRw()}).catch(()=>{});
+['dep','arr'].forEach(k=>$('#f_'+k).addEventListener('input',rwSync));
+fetch('runways.json').then(r=>r.json()).then(j=>{rwy=j;rwSync()}).catch(()=>{});
+// 제목을 누르면 로그북(시트) 선택
+$('#btitle').onclick=()=>{
+ const m=$('#bookMenu');
+ if(!m.classList.contains('hide')){m.classList.add('hide');return}
+ m.innerHTML=books.map(b=>`<button data-b="${esc(b)}" class="${b==book?'on':''}">${esc(b)}</button>`).join('');
+ m.classList.remove('hide');
+};
+$('#bookMenu').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('#bookMenu').classList.add('hide');if(b.dataset.b!=book)setBook(b.dataset.b)};
 $('#bfr').onclick=()=>{
  const f=$('#f_flt').value.trim().toUpperCase().replace(/\s/g,'');
  if(!f)return alert('편명을 먼저 입력하세요');

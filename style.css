@@ -53,6 +53,16 @@ input.tm{color:var(--tm);padding:0 6px;font-size:14px}
 #apprEtc{margin-top:6px}
 textarea{padding:10px;min-height:44px;resize:none;overflow:hidden;line-height:1.4;display:block}
 input[type=time],input[type=date]{min-width:0;text-align:center}
-#sugTO,#sugLD{align-items:center;margin-top:6px}
-#sugTO button,#sugLD button{flex:0 0 auto;min-height:40px}
-.cap{font:12px var(--mono);color:var(--mute);width:34px}
+.g{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.g>div,.g3>div,.g4>div{min-width:0}
+input,select,textarea{min-width:0;max-width:100%}
+input[type=time],input[type=date]{width:100%}
+.rw input{margin-top:6px}
+.ttl{border:0;background:none;padding:0;text-align:left;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;line-height:1.2;color:var(--ink)}
+.ttl b{font-size:18px}
+.ttl small{font:12px var(--mono);color:var(--tm)}
+.menu{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.menu button{text-align:left}
+.menu button.on{background:var(--acc);border-color:var(--acc);color:var(--onacc);font-weight:600}

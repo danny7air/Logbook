@@ -13,8 +13,9 @@
 </head><body>
 <section id="vlist">
  <header>
-  <div class="row"><h1>Flight Logbook</h1><span class="sp"></span>
+  <div class="row"><button class="ttl" id="btitle"><b>Flight Logbook ▾</b><small id="bname"></small></button><span class="sp"></span>
    <button class="ib" id="btheme" aria-label="화면 밝기 전환"></button><button class="p" id="bsync">동기화</button></div>
+  <div id="bookMenu" class="menu hide"></div>
   <div id="st"></div>
   <div class="mon row"><button class="ib" id="bprev" aria-label="이전 달">‹</button>
    <div class="sp ctr"><b id="mlabel"></b><div id="msum" class="mono"></div></div>
@@ -54,10 +55,8 @@
   <div class="g">
    <div><label>Night FLT</label><input id="f_night" type="time" class="mono"></div>
    <div><label>INST FLT</label><input id="f_inst" type="time" class="mono"></div>
-   <div><label>T/O 활주로</label><input id="f_rwy" placeholder="33R" autocapitalize="characters"></div>
-   <div><label>L/D 활주로</label><input id="f_apprRwy" placeholder="33L" autocapitalize="characters"></div>
-   <div id="sugTO" class="full seg hide"></div>
-   <div id="sugLD" class="full seg hide"></div>
+   <div class="rw"><label>T/O 활주로</label><select id="s_rwy" class="hide"></select><input id="f_rwy" placeholder="33R" autocapitalize="characters"></div>
+   <div class="rw"><label>L/D 활주로</label><select id="s_apprRwy" class="hide"></select><input id="f_apprRwy" placeholder="33L" autocapitalize="characters"></div>
    <div><label>PF T/O</label><select id="f_pfto"><option value="">없음</option><option value="1">주간</option><option value="1n">야간</option></select></div>
    <div></div>
    <div><label>PF L/D</label><select id="f_pfld"><option value="">없음</option><option value="1">주간</option><option value="1n">야간</option></select></div>
