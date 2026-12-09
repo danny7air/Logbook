@@ -53,7 +53,7 @@ function items(){
  const b=[...log].reverse().map(r=>({...r,wait:pend.some(p=>p.type=='update'&&p.row==r.row&&pb(p)==book)}));
  return [...a.reverse(),...b];
 }
-const pfTag=(l,v)=>v?`<span class="pf">${l} <i class="chip${v=='1n'?' n':''}">PF</i></span>`:'';
+const pfTag=(l,v)=>v?`<span class="pf">${l} <i class="chip${v=='1n'?' n':''}">${v=='1n'?'PF-N':'PF'}</i></span>`:'';
 function render(){
  const [y,m]=ym.split('-');
  $('#bname').textContent=book;
