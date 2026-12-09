@@ -6,7 +6,7 @@ const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOStr
 let ym=today().slice(0,7);
 // 시트 컬럼과 같은 이름의 입력칸 (#f_키). pfto/pfld 값: ''=없음, '1'=주간, '1n'=야간
 const TK=['flt','date','reg','dep','arr','div','ro','ri','to','ld','night','inst','rwy','ga','pfto','pfld','ma','crew'];
-let types=L('types2',{main:['ILS','RNP','VISUAL'],etc:['ILS_PRM','LOC','VOR','LDA','CIRCLING']}),apprSel='',etcOpen=false;
+let types=L('types2',{main:['ILS','RNP','VISUAL'],etc:['ILS_PRM','LOC','VOR','LDA','CIRCLING']}),apprSel='',etcOpen=false,routes=L('routes',{});
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2);
 const mins=t=>{const m=/^(\d+):(\d+)/.exec(t||'');return m?+m[1]*60+ +m[2]:null};
@@ -81,7 +81,7 @@ function openForm(r){
 }
 function readForm(){
  const e={};TK.forEach(k=>e[k]=$('#f_'+k).value.trim());
- e.flt=e.flt.toUpperCase().replace(/\s/g,'');
+ e.flt=e.flt.toUpperCase().replace(/\s/g,'');e.dep=e.dep.toUpperCase();e.arr=e.arr.toUpperCase();
  e.appr=(apprSel+' '+$('#f_apprRwy').value.trim().toUpperCase()).trim();
  return e;
 }
@@ -92,6 +92,7 @@ function save(refill){
   pend=pend.filter(p=>!(p.type=='update'&&p.row==cur.row));pend.push({id:uid(),type:'update',row:cur.row,entry:e,refill:!!refill});
   const r=log.find(x=>x.row==cur.row);Object.assign(r,e,{block:diff(e.ro,e.ri),air:diff(e.to,e.ld)});
  }else pend.push({id:uid(),type:'add',entry:e});
+ if(e.flt&&e.dep&&e.arr){routes[e.flt]={dep:e.dep,arr:e.arr};S('routes',routes)}
  S('pend',pend);S('log',log);ym=e.date.slice(0,7);render();show('vlist');
 }
 async function call(action,body,ms){
@@ -117,6 +118,7 @@ async function sync(){
   }
   status('기록 불러오는 중…');
   const lr=await call('list',{},20000);log=lr.rows;S('log',log);
+  if(lr.routes){routes=lr.routes;S('routes',routes)}
   if(lr.types&&lr.types.main&&lr.types.main.length){types=lr.types;S('types2',types);renderAppr()}
   last=new Date().toLocaleString('ko-KR',{hour12:false});S('last',last);render();
  }catch(e){status('⚠ '+e.message)}
@@ -198,6 +200,10 @@ $('#gpxf').onchange=async e=>{
  e.target.value='';
 };
 ['ro','ri','to','ld'].forEach(k=>$('#f_'+k).addEventListener('input',updDur));
+$('#f_flt').addEventListener('change',()=>{
+ const r=routes[$('#f_flt').value.trim().toUpperCase().replace(/\s/g,'')];
+ if(r&&!$('#f_dep').value&&!$('#f_arr').value){$('#f_dep').value=r.dep;$('#f_arr').value=r.arr}
+});
 $('#bfr').onclick=()=>{
  const f=$('#f_flt').value.trim().toUpperCase().replace(/\s/g,'');
  if(!f)return alert('편명을 먼저 입력하세요');
