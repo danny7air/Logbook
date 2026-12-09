@@ -70,3 +70,10 @@ input[type=time],input[type=date]{width:100%}
 input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;height:44px;margin:0;padding:0 6px;text-align:center}
 input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{min-width:0;text-align:center;margin:0}
 input[type=date]::-webkit-datetime-edit,input[type=time]::-webkit-datetime-edit{padding:0}
+/* 모든 입력 칸 높이 통일 + 날짜/시간 글자 세로 가운데 */
+input,select{height:44px}
+input[type=date],input[type=time]{line-height:42px}
+input[type=date]::-webkit-datetime-edit,input[type=time]::-webkit-datetime-edit{line-height:42px;height:42px}
+input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{height:42px;line-height:42px}
+.dur{font-size:18px;gap:22px}
+.dur b{font-weight:600}
