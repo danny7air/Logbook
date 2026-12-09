@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ko" data-theme="dark"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Flight Logbook</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.svg">
+<meta name="theme-color" content="#0d1620">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="style.css">
+</head><body>
+<section id="vlist">
+ <header>
+  <div class="row"><h1>Flight Logbook</h1><span class="sp"></span>
+   <button class="ib" id="btheme" aria-label="화면 밝기 전환"></button><button class="p" id="bsync">동기화</button></div>
+  <div id="st"></div>
+  <div class="mon row"><button class="ib" id="bprev" aria-label="이전 달">‹</button>
+   <div class="sp ctr"><b id="mlabel"></b><div id="msum" class="mono"></div></div>
+   <button class="ib" id="bnext" aria-label="다음 달">›</button></div>
+ </header>
+ <main>
+  <div id="list"></div>
+  <div class="legend"><span><i class="chip">PF</i> 주간</span><span><i class="chip n">PF</i> 야간</span><span><i class="bar"></i> 전송 대기</span></div>
+  <button class="p wide" id="bnew">＋ 새 비행 추가</button>
+  <button class="link" id="bcfg">설정</button>
+ </main>
+</section>
+
+<section id="vform" class="hide">
+ <header>
+  <div class="row"><button id="bcancel">취소</button><h1 id="ftitle" class="sp ctr">새 비행</h1><button class="p" id="bsave">저장</button></div>
+  <div class="dur mono"><span>Block <b id="fblock">--:--</b></span><span>Airborne <b id="fair">--:--</b></span></div>
+ </header>
+ <main>
+  <div class="g"><div><label>편명 *</label><input id="f_flt" placeholder="KE702" autocapitalize="characters"></div>
+   <div><label>날짜 *</label><input id="f_date" type="date"></div></div>
+  <div class="g4">
+   <div><label>R/O</label><input id="f_ro" class="mono tm" placeholder="HH:mmZ"></div>
+   <div><label>T/O</label><input id="f_to" class="mono tm" placeholder="HH:mmZ"></div>
+   <div><label>L/D</label><input id="f_ld" class="mono tm" placeholder="HH:mmZ"></div>
+   <div><label>R/I</label><input id="f_ri" class="mono tm" placeholder="HH:mmZ"></div></div>
+  <div class="g"><button id="bgpx">GPX로 계산</button><button id="bfr">FR24 앱 열기</button></div>
+  <input id="gpxf" type="file" accept=".gpx,.xml,text/xml,application/gpx+xml" class="hide">
+  <div id="gpxr" class="mono note"></div>
+  <div class="g3">
+   <div><label>DEP</label><input id="f_dep" autocapitalize="characters"></div>
+   <div><label>ARR</label><input id="f_arr" autocapitalize="characters"></div>
+   <div><label>REG</label><input id="f_reg" autocapitalize="characters"></div></div>
+  <div class="g">
+   <div><label>접근 방식</label><select id="f_apprType"></select></div>
+   <div><label>접근 활주로</label><input id="f_apprRwy" placeholder="33L" autocapitalize="characters"></div>
+   <div><label>T/O 활주로</label><input id="f_rwy" placeholder="33R" autocapitalize="characters"></div>
+   <div><label>Manual/Auto</label><select id="f_ma"><option></option><option>Manual</option><option>Auto</option></select></div>
+   <div><label>PF T/O</label><select id="f_pfto"><option value="">없음</option><option value="1">주간</option><option value="1n">야간</option></select></div>
+   <div><label>PF L/D</label><select id="f_pfld"><option value="">없음</option><option value="1">주간</option><option value="1n">야간</option></select></div>
+   <div><label>Night FLT</label><input id="f_night" class="mono" placeholder="HH:mm"></div>
+   <div><label>INST FLT</label><input id="f_inst" class="mono" placeholder="HH:mm"></div>
+   <div><label>G/A</label><input id="f_ga"></div>
+   <div><label>DIV</label><input id="f_div"></div></div>
+  <label>Crew</label><input id="f_crew">
+  <button id="brefill" class="hide wide">저장 + 항공 데이터 재조회</button>
+ </main>
+</section>
+
+<section id="vcfg" class="hide">
+ <header><div class="row"><h1>설정</h1><span class="sp"></span><button id="bcb">닫기</button></div></header>
+ <main>
+  <label>Apps Script 웹앱 URL</label><input id="c_url"><label>토큰</label><input id="c_tok">
+  <div class="g"><div><label>R/O 시작 (km/h 이상)</label><input id="c_vro" type="number"></div><div><label>T/O (km/h 이상)</label><input id="c_vto" type="number"></div>
+  <div><label>L/D (km/h 미만으로)</label><input id="c_vld" type="number"></div><div><label>R/I (km/h 이하)</label><input id="c_vri" type="number"></div></div>
+  <label>R/I 정지 유지 시간 (분)</label><input id="c_hold" type="number">
+  <button class="p wide" id="bcs">저장</button>
+ </main>
+</section>
+<script src="app.js"></script>
+</body></html>
