@@ -66,7 +66,7 @@ function render(){
   const d=document.createElement('div');d.className='card'+(r.wait?' pend':'');
   const ap=parseAppr(r.appr);
   d.innerHTML=`<div class="t"><b>${esc(r.flt)}</b><span>${esc(r.dep||'---')}→${esc(r.arr||'---')}</span><small>${esc(r.date.slice(5))}</small><span class="sp"></span>${pfTag('T/O',r.pfto)}${pfTag('L/D',r.pfld)}</div>
-  <div class="tg"><div>R/O<b>${esc((r.ro||'--:--').replace('Z',''))}</b></div><div>T/O<b>${esc((r.to||'--:--').replace('Z',''))}</b></div><div>L/D<b>${esc((r.ld||'--:--').replace('Z',''))}</b></div><div>R/I<b>${esc((r.ri||'--:--').replace('Z',''))}</b></div></div>
+  <div class="tg"><div>R/O<b>${esc((r.ro||'--:--').replace('z',''))}</b></div><div>T/O<b>${esc((r.to||'--:--').replace('z',''))}</b></div><div>L/D<b>${esc((r.ld||'--:--').replace('z',''))}</b></div><div>R/I<b>${esc((r.ri||'--:--').replace('z',''))}</b></div></div>
   <div class="sub"><span>Block ${esc(r.block||'-')}</span><span>Air ${esc(r.air||'-')}</span><span>${esc(r.reg||'')}</span><span>${esc((ap.type+' '+ap.rwy).trim()||'-')}</span>${r.wait?'<span class="badge">전송 대기</span>':''}</div>`;
   d.onclick=()=>openForm(r);el.appendChild(d);
  });
@@ -89,7 +89,7 @@ function openForm(r){
 }
 function readForm(){
  const e={};TK.forEach(k=>e[k]=$('#f_'+k).value.trim());
- TIMEK.forEach(k=>{if(e[k])e[k]+='Z'});
+ TIMEK.forEach(k=>{if(e[k])e[k]+='z'});
  e.flt=e.flt.toUpperCase().replace(/\s/g,'');e.dep=e.dep.toUpperCase();e.arr=e.arr.toUpperCase();
  e.reg=e.reg.toUpperCase();e.rwy=e.rwy.toUpperCase();e.div=e.div.toUpperCase();e.ga=e.ga.toUpperCase();
  e.appr=(apprSel+' '+$('#f_apprRwy').value.trim().toUpperCase()).trim();
@@ -174,7 +174,7 @@ function findRun(p,from,cond,minSec){
  }
  return null;
 }
-const zt=t=>new Date(t).toISOString().slice(11,16)+'Z';
+const zt=t=>new Date(t).toISOString().slice(11,16)+'z';
 function analyze(P,th){
  const p=buildSpeed(P),r={},n=[];
  const ro=findRun(p,0,v=>v>=th.vro,10);
@@ -207,7 +207,7 @@ $('#gpxf').onchange=async e=>{
  const f=e.target.files[0];if(!f)return;
  try{
   const r=analyze(parseGpx(await f.text()),cfg);
-  ['ro','to','ld','ri'].forEach(k=>{if(r[k])$('#f_'+k).value=r[k].replace('Z','')});
+  ['ro','to','ld','ri'].forEach(k=>{if(r[k])$('#f_'+k).value=r[k].replace('z','')});
   $('#gpxr').textContent=r.msg;updDur();
  }catch(err){$('#gpxr').textContent='⚠ '+err.message}
  e.target.value='';
