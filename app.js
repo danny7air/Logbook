@@ -53,7 +53,7 @@ function items(){
  const b=[...log].reverse().map(r=>({...r,wait:pend.some(p=>p.type=='update'&&p.row==r.row&&pb(p)==book)}));
  return [...a.reverse(),...b];
 }
-const pfTag=(l,v)=>v?`<span class="pf">${l} <i class="chip${v=='1n'?' n':''}">PF</i></span>`:'';
+const pfTag=(l,v)=>v?`<span class="pf">${l} <i class="chip${v=='1n'?' n':''}">${v=='1n'?'PF-N':'PF'}</i></span>`:'';
 function render(){
  const [y,m]=ym.split('-');
  $('#bname').textContent=book;
@@ -91,6 +91,7 @@ function readForm(){
  const e={};TK.forEach(k=>e[k]=$('#f_'+k).value.trim());
  TIMEK.forEach(k=>{if(e[k])e[k]+='z'});
  e.flt=e.flt.toUpperCase().replace(/\s/g,'');e.dep=e.dep.toUpperCase();e.arr=e.arr.toUpperCase();
+ e.reg=e.reg.toUpperCase();e.rwy=e.rwy.toUpperCase();e.div=e.div.toUpperCase();e.ga=e.ga.toUpperCase();
  e.appr=(apprSel+' '+$('#f_apprRwy').value.trim().toUpperCase()).trim();
  return e;
 }
