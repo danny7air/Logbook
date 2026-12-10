@@ -93,7 +93,8 @@ function openForm(r){
 function readForm(){
  const e={};TK.forEach(k=>e[k]=$('#f_'+k).value.trim());
  TIMEK.forEach(k=>{if(e[k])e[k]+='z'});
- e.flt=e.flt.toUpperCase().replace(/\s/g,'');e.dep=e.dep.toUpperCase();e.arr=e.arr.toUpperCase();e.reg=e.reg.toUpperCase();e.rwy=e.rwy.toUpperCase();
+ e.flt=e.flt.toUpperCase().replace(/\s/g,'');e.dep=e.dep.toUpperCase();e.arr=e.arr.toUpperCase();
+ e.reg=e.reg.toUpperCase();e.rwy=e.rwy.toUpperCase();e.div=e.div.toUpperCase();
  e.appr=(apprSel+' '+$('#f_apprRwy').value.trim().toUpperCase()).trim();
  return e;
 }
