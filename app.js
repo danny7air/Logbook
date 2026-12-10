@@ -61,7 +61,7 @@ function render(){
  const all=items(),it=all.filter(r=>(r.date||'').slice(0,7)==ym);
  const cut=new Date(Date.now()-new Date().getTimezoneOffset()*6e4-90*864e5).toISOString().slice(0,10),td=today();
  let n1=0,n2=0;all.forEach(r=>{if(r.date>=cut&&r.date<=td){if(r.pfto)n1++;if(r.pfld)n2++}});
- $('#m90').textContent=`T/O ${n1} times, L/D ${n2} times within 90 days`;
+ $('#m90').textContent=`Last 90 days: T/O ${n1} times, L/D ${n2} times`;
  $('#msum').innerHTML=`${it.length}Flight · Block <b>${sum(it.map(r=>r.block))}</b> · Air <b>${sum(it.map(r=>r.air))}</b> · Night <b>${sum(it.map(r=>r.night))}</b>`;
  const el=$('#list');
  el.innerHTML=it.length?'':'<p class="empty">이 달의 기록이 없습니다.</p>';
