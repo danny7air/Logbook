@@ -77,3 +77,11 @@ input[type=date]::-webkit-datetime-edit,input[type=time]::-webkit-datetime-edit{
 input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{height:42px;line-height:42px}
 .dur{font-size:18px;gap:22px}
 .dur b{font-weight:600}
+/* 카드: 시각 숫자는 작게, Block/Air는 크고 굵게 */
+.tg b{font-size:13px}
+.sub{font-size:13px;align-items:baseline}
+.sub b{font-size:16px;font-weight:700;color:var(--ink)}
+/* 월 선택: 제목 위에 투명한 month 입력을 겹쳐 눌러서 선택 */
+.mpick{position:relative;display:inline-block;min-height:30px}
+.mpick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;-webkit-appearance:none;appearance:none}
+#m90{font-size:12px;color:var(--mute)}
