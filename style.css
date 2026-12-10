@@ -19,7 +19,8 @@ button.link{display:block;margin:10px auto 0;border:0;background:none;color:var(
 #st{font-size:12px;color:var(--mute);margin-top:4px}
 .mon{margin-top:6px}
 #mlabel{font-size:17px}
-#msum{font-size:12px;color:var(--mute)}
+#msum{font-size:14px;margin-top:2px}
+#msum b{font-size:14px;font-weight:700;color:var(--ink)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
 .card.pend{border-left:4px solid var(--pend)}
 .t{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
