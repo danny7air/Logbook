@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s);
 const L=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},S=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
-const DEF={vro:10,vto:60,vld:150,vri:10,hold:3};
+const DEF={vro:10,vto:60,vair:200,vld:150,vri:10,hold:3};
 let cfg={...DEF,...L('cfg',{url:'',token:''})},books=L('books',['LOG']),book=L('book','LOG'),logs=L('logs',null)||{[L('book','LOG')]:L('log',[])},log,pend=L('pend',[]),last=L('last',''),theme=L('theme','dark'),cur={},busy=false;
 log=logs[book]||[];
 const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
@@ -187,9 +187,9 @@ function analyze(P,th){
  if(!to)n.push('T/O: '+th.vto+'km/h 이상 구간 없음');
  else{
   r.to=zt(p[to.i].t);
-  const air=findRun(p,to.i,v=>v>=th.vld+50,5);
+  const air=findRun(p,to.i,v=>v>=th.vair,5);
   const ld=air&&findRun(p,air.j,v=>v<th.vld,5);
-  if(!ld)n.push('L/D: 착륙 후 '+th.vld+'km/h 미만 구간 없음 (기록이 착륙 전에 끝났을 수 있음)');
+  if(!ld)n.push(!air?'L/D: '+th.vair+'km/h 이상으로 비행한 구간 없음':'L/D: 비행 후 '+th.vld+'km/h 미만 구간 없음 (기록이 착륙 전에 끝났을 수 있음)');
   else{
    r.ld=zt(p[ld.i].t);
    // R/I는 착륙 이후에만 탐색: 정지 구간이 hold분 이상 이어질 때, 그 시작 시각
