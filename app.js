@@ -1,6 +1,6 @@
 const $=s=>document.querySelector(s);
 const L=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},S=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
-const DEF={vro:10,vto:100,vair:200,vld:150,vri:10,hold:5};
+const DEF={vro:10,vto:100,vair:200,vld:150,vri:10,hold:7};
 let cfg={...DEF,...L('cfg',{url:'',token:''})},books=L('books',['LOG']),book=L('book','LOG'),logs=L('logs',null)||{[L('book','LOG')]:L('log',[])},log,pend=L('pend',[]),last=L('last',''),theme=L('theme','dark'),cur={},busy=false;
 log=logs[book]||[];
 const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
