@@ -79,7 +79,7 @@ function render(){
  let n1=0,n2=0;all.forEach(r=>{if(r.date>=cut&&r.date<=td){if(r.pfto)n1++;if(r.pfld)n2++}});
  $('#m90').textContent=`Last 90 days: TO ${n1}, LD ${n2}`;
  $('#mtot').innerHTML=`TOTAL PIC <b>${hm(all.reduce((s,r)=>s+(r.pic||0),0))}</b>`;
- $('#msum').innerHTML=`<b>${it.length}</b> FLT · B/T <b>${sum(it.map(r=>r.block))}</b> A/T <b>${sum(it.map(r=>r.air))}</b>`;
+ $('#msum').innerHTML=`<b>${it.length}</b> FLT · BT <b>${sum(it.map(r=>r.block))}</b> AT <b>${sum(it.map(r=>r.air))}</b>`;
  const el=$('#list');
  el.innerHTML=it.length?'':'<p class="empty">이 달의 기록이 없습니다.</p>';
  it.forEach(r=>{
