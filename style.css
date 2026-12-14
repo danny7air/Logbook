@@ -138,3 +138,4 @@ button.ib.on{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
 .srch .mpick input{pointer-events:none}
 main,header{max-width:1024px;margin-left:auto;margin-right:auto}
 .pendb{display:inline-block;background:#49a498;color:#fff;font-weight:700;border-radius:6px;padding:1px 8px}
+.seg button.add{border-style:dashed;color:var(--mute)}
