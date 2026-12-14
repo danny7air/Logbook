@@ -9,7 +9,7 @@ let ym=today().slice(0,7);
 const TIMEK=['ro','ri','to','ld'],tv=v=>{const m=/^(\d+):(\d+)/.exec(v||'');return m?m[1].padStart(2,'0')+':'+m[2]:''};
 let rwy={};
 let sel=new Set(),selMode=false,Q='',curItem=null,curMap=new Map();
-const ikey=r=>r.pid?'p'+r.pid:'r'+r.row;
+const ikey=r=>r.pid?'p'+r.pid:(r.id?'i'+r.id:'r'+r.row);
 const TK=['flt','date','reg','dep','arr','div','duty','cmp','ro','ri','to','ld','night','inst','rwy','ga','pfto','pfld','ma','remark'];
 // Duty: DATA 시트 K열(직책), L열(승무 구성), M열(PIC 비율). 동기화하면 시트 값으로 갱신됨 (기본값은 시트와 동일)
 let duty=L('duty2',{pos:['CAP','F/O'],crew:[{n:'C+F',r:1},{n:'2C+1F',r:'2/3'},{n:'2C+2F',r:'1/2'}]});
@@ -30,6 +30,14 @@ function fillDuty(){
 let types=L('types2',{main:['ILS','RNP','VISUAL'],etc:['ILS_PRM','LOC','VOR','LDA','CIRCLING']}),apprSel='',etcOpen=false,routes=L('routes',{});
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2);
+// 비행 한 건마다 붙는 고유 ID (시트 Z열). 수정/삭제는 행 번호가 아니라 이 ID로 찾음
+// 12자리(영소문자+숫자) 무작위 ID. 36^12 ≈ 4.7×10^18 가지라서 1만 건이어도 겹칠 확률은 사실상 0
+// 시트 Z열에는 "ID_01", "ID_02"처럼 수정할 때마다 번호가 하나씩 올라가는 형태로 저장됨
+const nid=()=>{const A='0123456789abcdefghijklmnopqrstuvwxyz',b=new Uint8Array(12);
+ if(window.crypto&&crypto.getRandomValues)crypto.getRandomValues(b);else b.forEach((_,i)=>b[i]=Math.random()*256);
+ return [...b].map(x=>A[x%36]).join('')};
+const baseId=s=>String(s||'').replace(/_\d+$/,'');
+const verOf=s=>{const m=/_(\d+)$/.exec(String(s||''));return m?+m[1]:1};
 const mins=t=>{const m=/^(\d+):(\d+)/.exec(t||'');return m?+m[1]*60+ +m[2]:null};
 const hm=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 function diff(a,b){const x=mins(a),y=mins(b);if(x==null||y==null)return'';return hm(((y-x)%1440+1440)%1440)}
@@ -72,7 +80,7 @@ function status(extra){
 }
 function items(){
  const a=pend.filter(p=>p.type=='add'&&pb(p)==book).map(p=>({...p.entry,block:diff(p.entry.ro,p.entry.ri),air:diff(p.entry.to,p.entry.ld),pid:p.id,wait:1}));
- const b=[...log].reverse().map(r=>({...r,wait:pend.some(p=>p.type=='update'&&p.row==r.row&&pb(p)==book)}));
+ const b=[...log].reverse().map(r=>({...r,wait:pend.some(p=>p.type=='update'&&pb(p)==book&&(r.id?p.rid==baseId(r.id):p.row==r.row))}));
  return [...a.reverse(),...b];
 }
 const pfTag=(l,v)=>v?`<span class="pf">${l} <i class="chip${v=='1n'?' n':''}">${v=='1n'?'PF-N':'PF'}</i></span>`:'';
@@ -161,15 +169,23 @@ async function askDelete(a){
  if(await ask(a.length==1?`Delete ${t(a[0])}?`:`Delete ${a.length} flights?`))doDelete(a);
 }
 // 전송 전 입력(add)은 대기열에서 바로 제거, 시트에 있는 행은 삭제 요청을 대기열에 넣음 (동기화 때 전송)
+// ID가 있는 행은 ID로, 아직 ID를 받지 못한 옛 행은 행 번호로 삭제
 function doDelete(a){
- const rows=[];
+ const ids=[],rows=[];
  a.forEach(r=>{
   if(r.pid)pend=pend.filter(p=>p.id!=r.pid);
+  else if(r.id)ids.push({id:baseId(r.id),flt:r.flt,date:r.date});
   else if(r.row)rows.push({row:r.row,flt:r.flt,date:r.date});
  });
+ if(ids.length){
+  const is=new Set(ids.map(x=>x.id));
+  log=log.filter(x=>!is.has(baseId(x.id)));
+  pend=pend.filter(p=>!(p.type=='update'&&p.rid&&is.has(p.rid)));
+  pend.push({id:uid(),type:'delete',book,ids});
+ }
  if(rows.length){
   const rs=new Set(rows.map(x=>x.row));
-  log=log.filter(x=>!rs.has(x.row));
+  log=log.filter(x=>x.id||!rs.has(x.row));
   pend.push({id:uid(),type:'delete',book,rows});
  }
  S('pend',pend);saveLog();exitSel();render();
@@ -181,7 +197,7 @@ function shiftRows(b,done){
  pend.forEach(q=>{
   if(pb(q)!=b)return;
   if(q.type=='update')q.row=adj(q.row);
-  else if(q.type=='delete')q.rows.forEach(x=>x.row=adj(x.row));
+  else if(q.type=='delete'&&q.rows)q.rows.forEach(x=>x.row=adj(x.row));
  });
 }
 function updDur(){
@@ -212,11 +228,13 @@ function readForm(){
 }
 function save(refill){
  const e=readForm();if(!e.flt||!e.date)return alert('편명과 날짜를 입력하세요');
- if(cur.pid){pend.find(p=>p.id==cur.pid).entry=e}
+ if(cur.pid){const p=pend.find(p=>p.id==cur.pid);e.id=p.entry.id||nid();p.entry=e}
  else if(cur.row){
-  pend=pend.filter(p=>!(p.type=='update'&&p.row==cur.row&&pb(p)==book));pend.push({id:uid(),type:'update',book,row:cur.row,entry:e,refill:!!refill});
-  const r=log.find(x=>x.row==cur.row);Object.assign(r,e,{block:diff(e.ro,e.ri),air:diff(e.to,e.ld)});
- }else pend.push({id:uid(),type:'add',book,entry:e});
+  const r=log.find(x=>x.row==cur.row);
+  pend=pend.filter(p=>!(p.type=='update'&&pb(p)==book&&(r.id?p.rid==baseId(r.id):p.row==cur.row)));
+  pend.push({id:uid(),type:'update',book,row:cur.row,rid:baseId(r.id),bv:r.id?verOf(r.id):0,entry:e,refill:!!refill});
+  Object.assign(r,e,{block:diff(e.ro,e.ri),air:diff(e.to,e.ld)});
+ }else{e.id=nid();pend.push({id:uid(),type:'add',book,entry:e})}
  if(e.flt&&e.dep&&e.arr){routes[e.flt]={dep:e.dep,arr:e.arr};S('routes',routes)}
  S('pend',pend);saveLog();ym=e.date.slice(0,7);render();show('vlist');
 }
@@ -236,13 +254,17 @@ async function sync(){
  try{
   status('통신 확인 중…');
   try{await call('ping',{},15000)}catch(e){throw new Error(e.server?e.message:'통신 실패: '+(e.name=='AbortError'?'시간 초과(15초)':e.message)+' — 웹앱 URL과 배포 설정을 확인하세요')}
-  const list=[...pend];let i=0,skip=0;
+  const list=[...pend];let i=0,skip=0;const conf=[];
   for(const p of list){
    status(`전송 중 ${++i}/${list.length} (항공 데이터 조회 포함)`);
    if(p.type=='delete'){
-    const j=await call('delete',{sheet:pb(p),rows:p.rows},45000);
-    skip+=(j.skipped||[]).length;shiftRows(pb(p),j.done||[]);
-   }else await call(p.type,p.type=='add'?{sheet:pb(p),entry:p.entry}:{sheet:pb(p),row:p.row,entry:p.entry,refill:p.refill},45000);
+    const j=await call('delete',{sheet:pb(p),ids:p.ids,rows:p.rows},45000);
+    skip+=(j.skipped||[]).length;shiftRows(pb(p),(p.ids?j.rows:j.done)||[]);
+   }else{
+    const j=await call(p.type,p.type=='add'?{sheet:pb(p),entry:p.entry}:{sheet:pb(p),row:p.row,rid:p.rid,bv:p.bv,entry:p.entry,refill:p.refill},45000);
+    if(j.missing)skip++;
+    if(j.conflict)conf.push((p.entry.flt||'')+' '+(p.entry.date||'').slice(5));
+   }
    pend=pend.filter(x=>x.id!=p.id);S('pend',pend);
   }
   status('기록 불러오는 중…');
@@ -252,7 +274,10 @@ async function sync(){
   if(lr.routes){routes=lr.routes;S('routes',routes)}
   if(lr.duty&&lr.duty.pos&&lr.duty.crew&&lr.duty.crew.length){duty=lr.duty;S('duty2',duty);fillDuty()}
   if(lr.types&&lr.types.main&&lr.types.main.length){types=lr.types;S('types2',types);renderAppr()}
-  last=new Date().toLocaleString('ko-KR',{hour12:false});S('last',last);render();if(skip)status('⚠ '+skip+'건은 시트 내용이 달라 삭제하지 않았습니다');
+  last=new Date().toLocaleString('ko-KR',{hour12:false});S('last',last);render();{const m=[];
+   if(skip)m.push(skip+'건은 시트에서 찾지 못하거나 내용이 달라 반영하지 않았습니다');
+   if(conf.length)m.push(conf.length+'건은 다른 기기에서 먼저 수정되어 반영하지 않았습니다 ('+conf.join(', ')+')');
+   if(m.length)status('⚠ '+m.join(' / '))}
  }catch(e){status('⚠ '+e.message)}
  finally{busy=false;$('#bsync').disabled=false}
 }
