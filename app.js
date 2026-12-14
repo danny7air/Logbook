@@ -7,7 +7,7 @@ const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOStr
 let ym=today().slice(0,7);
 // 시트 컬럼과 같은 이름의 입력칸 (#f_키). pfto/pfld 값: ''=없음, '1'=주간, '1n'=야간
 const TIMEK=['ro','ri','to','ld'],tv=v=>{const m=/^(\d+):(\d+)/.exec(v||'');return m?m[1].padStart(2,'0')+':'+m[2]:''};
-let rwy={};
+let rwy={},rwver=L('rwver','');
 let sel=new Set(),selMode=false,Q='',curItem=null,curMap=new Map();
 const ikey=r=>r.pid?'p'+r.pid:(r.id?'i'+r.id:'r'+r.row);
 const TK=['flt','date','reg','dep','arr','div','duty','cmp','ro','ri','to','ld','night','inst','rwy','ga','pfto','pfld','ma','remark'];
@@ -264,7 +264,7 @@ function save(refill){
 async function call(action,body,ms){
  const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
  try{
-  const q=action=='ping'||action=='list';
+  const q=action=='ping'||action=='list'||action=='runways';
   const r=q?await fetch(`${cfg.url}?token=${encodeURIComponent(cfg.token)}&action=${action}&sheet=${encodeURIComponent((body&&body.sheet)||'')}`,{signal:c.signal})
           :await fetch(cfg.url,{method:'POST',signal:c.signal,body:JSON.stringify({token:cfg.token,action,...body})});
   let j;try{j=await r.json()}catch{throw Object.assign(new Error('서버 응답이 올바르지 않음 (웹앱 URL이 /exec 인지, 배포 액세스가 "모든 사용자"인지 확인)'),{server:1})}
@@ -298,6 +298,10 @@ async function sync(){
   if(lr.book)book=lr.book;S('book',book);log=lr.rows;saveLog();
   if(lr.routes){routes=lr.routes;S('routes',routes)}
   if(lr.duty&&lr.duty.pos&&lr.duty.crew&&lr.duty.crew.length){duty=lr.duty;S('duty2',duty);fillDuty()}
+  if(lr.rwver&&lr.rwver!==rwver){   // 서버의 활주로 목록이 갱신됐으면 새로 받아 저장
+   try{status('활주로 목록 갱신 중…');const r=await call('runways',{sheet:book},30000);
+    if(r.rw&&Object.keys(r.rw).length>100){rwy=r.rw;rwver=lr.rwver;S('rw2',rwy);S('rwver',rwver);rwSync()}}catch(e){}
+  }
   if(lr.types&&lr.types.main&&lr.types.main.length){types=lr.types;S('types2',types);renderAppr()}
   last=new Date().toLocaleString('ko-KR',{hour12:false});S('last',last);render();{const m=[];
    if(skip)m.push(skip+'건은 시트에서 찾지 못하거나 내용이 달라 반영하지 않았습니다');
@@ -422,7 +426,10 @@ Object.keys(RW).forEach(k=>$('#s_'+k).addEventListener('pointerdown',()=>rwOne(k
  if(s.value=='__x'){s.dataset.x='1';inp.classList.remove('hide');inp.focus()}
  else{s.dataset.x='0';inp.value=s.value;inp.classList.add('hide')}
 });
-fetch('runways.json').then(r=>r.json()).then(j=>{rwy=j;rwSync()}).catch(()=>{});
+// 활주로 목록: 서버에서 받아 저장해 둔 것이 있으면 그것을 쓰고, 없으면 앱에 들어 있는 runways.json 사용
+{const rw2=L('rw2',null);
+ if(rw2&&Object.keys(rw2).length>100){rwy=rw2;rwSync()}
+ else fetch('runways.json').then(r=>r.json()).then(j=>{rwy=j;rwSync()}).catch(()=>{});}
 // 제목을 누르면 로그북(시트) 선택
 $('#btitle').onclick=()=>{
  const m=$('#bookMenu');
