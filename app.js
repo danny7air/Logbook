@@ -117,6 +117,7 @@ function bindCard(d,r){
  const k=ikey(r);let x0=0,y0=0,dx=0,id=null,tm=0,sw=false,sup=0;
  const reset=()=>{d.style.transition='transform .18s';d.style.transform='';setTimeout(()=>{d.style.transition=''},200)};
  d.addEventListener('pointerdown',e=>{
+  if(!e.isPrimary){clearTimeout(tm);id=null;return
   if(e.pointerType=='mouse'&&e.button!==0)return;
   x0=e.clientX;y0=e.clientY;dx=0;sw=false;id=e.pointerId;clearTimeout(tm);
   if(!selMode)tm=setTimeout(()=>{sup=Date.now()+600;id=null;selMode=true;sel.add(k);applySel();navigator.vibrate&&navigator.vibrate(30)},500);
