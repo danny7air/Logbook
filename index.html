@@ -71,10 +71,14 @@
  <header><div class="row"><h1>Setting</h1><span class="sp"></span><button id="bcb">Close</button></div></header>
  <main>
   <label>Apps Script 웹앱 URL</label><input id="c_url"><label>토큰</label><input id="c_tok">
-  <div class="g"><div><label>R/O 시작 (km/h 이상)</label><input id="c_vro" type="number"></div><div><label>T/O (km/h 이상)</label><input id="c_vto" type="number"></div>
-  <div><label>Airborne (km/h 이상)</label><input id="c_vair" type="number"></div>
-  <div><label>L/D (km/h 미만으로)</label><input id="c_vld" type="number"></div><div><label>R/I (km/h 이하)</label><input id="c_vri" type="number"></div></div>
-  <label>R/I 정지 유지 시간 (분)</label><input id="c_hold" type="number">
+  <label>GPX 판정 기준</label>
+  <div class="gp">
+  <div class="gr"><span class="gn">1</span><div class="gt"><b>R/O</b><small>Ramp-out</small></div><div class="gc"><i>≥</i><select id="c_vro"></select><u>km/h</u></div></div>
+  <div class="gr"><span class="gn">2</span><div class="gt"><b>T/O</b><small>Take-off</small></div><div class="gc"><i>≥</i><select id="c_vto"></select><u>km/h</u></div></div>
+  <div class="gr"><span class="gn">3</span><div class="gt"><b>Airborne</b><small>Airborne</small></div><div class="gc"><i>≥</i><select id="c_vair"></select><u>km/h</u></div></div>
+  <div class="gr"><span class="gn">4</span><div class="gt"><b>L/D</b><small>Landing</small></div><div class="gc"><i>&lt;</i><select id="c_vld"></select><u>km/h</u></div></div>
+  <div class="gr"><span class="gn">5</span><div class="gt"><b>R/I</b><small>Ramp-in</small></div><div class="gc"><i>≤</i><select id="c_vri"></select><u>km/h</u></div></div>
+  <div class="gr"><span class="gn o">↳</span><div class="gt"><small>R/I 정지 유지</small></div><div class="gc"><i></i><select id="c_hold"></select><u>min</u></div></div>
   <button class="p wide" id="bcs">Save</button>
  </main>
 </section>
