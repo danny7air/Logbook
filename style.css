@@ -137,3 +137,4 @@ button.ib.on{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
 .srch #bprev,.srch #bnext{visibility:hidden}
 .srch .mpick input{pointer-events:none}
 main,header{max-width:1024px;margin-left:auto;margin-right:auto}
+.pendb{display:inline-block;background:#1b7f45;color:#fff;font-weight:700;border-radius:6px;padding:1px 8px}
