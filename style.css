@@ -117,7 +117,7 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
 .card .sub.ap span:first-child{color:var(--mute)}
 /* 삭제 / 선택 */
 button.danger{background:#d64545;border-color:#d64545;color:#fff;font-weight:600}
-.card{position:relative;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.card{position:relative;touch-action:pan-y pinch-zoom;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .ck{display:none;position:absolute;left:12px;top:50%;margin-top:-12px;width:24px;height:24px;border:2px solid var(--mute);border-radius:7px}
 .selmode .ck{display:block}
 .selmode .card{padding-left:48px}
