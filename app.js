@@ -66,14 +66,26 @@ function parseAppr(s){
 function renderAppr(){
  const b=t=>`<button type="button" data-t="${esc(t)}" class="${apprSel==t?'on':''}">${esc(t)}</button>`;
  $('#apprBtns').innerHTML=types.main.map(b).join('')+`<button type="button" data-etc="1" class="${types.etc.includes(apprSel)?'on':''}">etc</button>`;
- $('#apprEtc').innerHTML=types.etc.map(b).join('');
+ $('#apprEtc').innerHTML=types.etc.map(b).join('')+'<button type="button" class="add" data-new="1">직접입력</button>';
  $('#apprEtc').classList.toggle('hide',!etcOpen);
 }
 $('#apprBox').onclick=e=>{
- const t=e.target.closest('button');if(!t)return;
+ const t=e.target.closest('button');if(!t||!(t.dataset.t||t.dataset.etc||t.dataset.new))return;
+ if(t.dataset.new){$('#apprNew').classList.toggle('hide');$('#apprNewIn').focus();return}
  if(t.dataset.etc)etcOpen=!etcOpen;else apprSel=apprSel==t.dataset.t?'':t.dataset.t;
  renderAppr();
 };
+// Approach 직접입력: 목록에 없는 방식을 추가하면 etc 목록에 들어가고, 동기화 때 DATA 시트 H열에도 추가됨
+function addApprType(){
+ const inp=$('#apprNewIn'),n=inp.value.trim().toUpperCase().replace(/\s+/g,'_');
+ if(!n)return;
+ const ex=[...types.main,...types.etc].find(x=>x.toUpperCase()==n);
+ if(!ex){types.etc.push(n);S('types2',types);pend.push({id:uid(),type:'addtype',book,name:n});S('pend',pend);status()}
+ apprSel=ex||n;etcOpen=types.etc.includes(apprSel);
+ inp.value='';$('#apprNew').classList.add('hide');renderAppr();
+}
+$('#apprNewAdd').onclick=addApprType;
+$('#apprNewIn').addEventListener('keydown',e=>{if(e.key=='Enter'){e.preventDefault();addApprType()}});
 function applyTheme(){
  document.documentElement.dataset.theme=theme;
  $('#btheme').textContent=theme=='dark'?'☀':'☾';
@@ -220,7 +232,7 @@ function openForm(r){
  cur=r?{pid:r.pid,row:r.pid?null:r.row}:{};
  $('#ftitle').textContent=r?(r.flt+' 수정'):'새 비행';
  TK.forEach(k=>{let v=r?r[k]||'':'';if(TIMEK.includes(k)||k=='night'||k=='inst')v=tv(v);$('#f_'+k).value=v});
- renderDuty();
+ renderDuty();$('#apprNew').classList.add('hide');
  const ap=parseAppr(r&&r.appr);apprSel=ap.type;etcOpen=types.etc.includes(apprSel);renderAppr();$('#f_apprRwy').value=ap.rwy;
  if(!r)$('#f_date').value=today();
  $('#gpxr').textContent='';
@@ -271,6 +283,8 @@ async function sync(){
    if(p.type=='delete'){
     const j=await call('delete',{sheet:pb(p),ids:p.ids,rows:p.rows},45000);
     skip+=(j.skipped||[]).length;shiftRows(pb(p),(p.ids?j.rows:j.done)||[]);
+   }else if(p.type=='addtype'){
+    await call('addtype',{sheet:pb(p),name:p.name},20000);
    }else{
     const j=await call(p.type,p.type=='add'?{sheet:pb(p),entry:p.entry}:{sheet:pb(p),row:p.row,rid:p.rid,bv:p.bv,entry:p.entry,refill:p.refill},45000);
     if(j.missing)skip++;
