@@ -65,7 +65,11 @@ function show(v){if(v!=='vlist')exitSel();['vlist','vform','vcfg'].forEach(x=>$(
 const pb=p=>p.book||books[0];
 const saveLog=()=>{logs[book]=log;S('logs',logs)};
 function setBook(b){book=b;S('book',b);log=logs[b]||[];render();if(!logs[b])status('이 로그북은 아직 불러오지 않았습니다 — 동기화를 누르세요')}
-function status(extra){$('#st').textContent=extra||`대기 ${pend.length}건 · 마지막 동기화 ${last||'없음'}`}
+function status(extra){
+ const el=$('#st');
+ if(extra){el.textContent=extra;return}
+ el.innerHTML=(pend.length?`<span class="pendb">대기 ${pend.length}건</span> `:'대기 0건 ')+`· 마지막 동기화 ${esc(last||'없음')}`;
+}
 function items(){
  const a=pend.filter(p=>p.type=='add'&&pb(p)==book).map(p=>({...p.entry,block:diff(p.entry.ro,p.entry.ri),air:diff(p.entry.to,p.entry.ld),pid:p.id,wait:1}));
  const b=[...log].reverse().map(r=>({...r,wait:pend.some(p=>p.type=='update'&&p.row==r.row&&pb(p)==book)}));
