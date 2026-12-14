@@ -136,4 +136,4 @@ button.danger{background:#d64545;border-color:#d64545;color:#fff;font-weight:600
 button.ib.on{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
 .srch #bprev,.srch #bnext{visibility:hidden}
 .srch .mpick input{pointer-events:none}
-main,header{max-width:640px;margin-left:auto;margin-right:auto}
+main,header{max-width:1024px;margin-left:auto;margin-right:auto}
