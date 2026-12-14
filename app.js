@@ -61,14 +61,14 @@ function render(){
  const all=items(),it=all.filter(r=>(r.date||'').slice(0,7)==ym);
  const cut=new Date(Date.now()-new Date().getTimezoneOffset()*6e4-90*864e5).toISOString().slice(0,10),td=today();
  let n1=0,n2=0;all.forEach(r=>{if(r.date>=cut&&r.date<=td){if(r.pfto)n1++;if(r.pfld)n2++}});
- $('#m90').textContent=`Last 90 days: T/O ${n1}, L/D ${n2}`;
+ $('#m90').textContent=`Last 90 days: TO ${n1}, LD ${n2}`;
  $('#msum').innerHTML=`<b>${it.length}</b> Flights · Block <b>${sum(it.map(r=>r.block))}</b> · Air <b>${sum(it.map(r=>r.air))}</b> · Night <b>${sum(it.map(r=>r.night))}</b>`;
  const el=$('#list');
  el.innerHTML=it.length?'':'<p class="empty">이 달의 기록이 없습니다.</p>';
  it.forEach(r=>{
   const d=document.createElement('div');d.className='card'+(r.wait?' pend':'');
   const ap=parseAppr(r.appr);
-  d.innerHTML=`<div class="t"><b>${esc(r.flt)}</b><span>${esc(r.dep||'---')}→${esc(r.arr||'---')}</span><small>${esc(r.date.slice(5))}</small><span class="sp"></span>${pfTag('T/O',r.pfto)}${pfTag('L/D',r.pfld)}</div>
+  d.innerHTML=`<div class="t"><b>${esc(r.flt)}</b><span>${esc(r.dep||'---')}→${esc(r.arr||'---')}</span><small>${esc(r.date.slice(5))}</small><span class="sp"></span>${pfTag('TO',r.pfto)}${pfTag('LD',r.pfld)}</div>
   <div class="tg"><div>R/O<b>${esc((r.ro||'--:--').replace('z',''))}</b></div><div>T/O<b>${esc((r.to||'--:--').replace('z',''))}</b></div><div>L/D<b>${esc((r.ld||'--:--').replace('z',''))}</b></div><div>R/I<b>${esc((r.ri||'--:--').replace('z',''))}</b></div></div>
   <div class="sub"><span>Block <b>${esc(r.block||'-')}</b></span><span>Air <b>${esc(r.air||'-')}</b></span><span>${esc(r.reg||'')}</span><span>${esc((ap.type+' '+ap.rwy).trim()||'-')}</span>${r.wait?'<span class="badge">전송 대기</span>':''}</div>`;
   d.onclick=()=>openForm(r);el.appendChild(d);
