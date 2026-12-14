@@ -8,6 +8,8 @@ let ym=today().slice(0,7);
 // 시트 컬럼과 같은 이름의 입력칸 (#f_키). pfto/pfld 값: ''=없음, '1'=주간, '1n'=야간
 const TIMEK=['ro','ri','to','ld'],tv=v=>{const m=/^(\d+):(\d+)/.exec(v||'');return m?m[1].padStart(2,'0')+':'+m[2]:''};
 let rwy={};
+let sel=new Set(),selMode=false,Q='',curItem=null,curMap=new Map();
+const ikey=r=>r.pid?'p'+r.pid:'r'+r.row;
 const TK=['flt','date','reg','dep','arr','div','duty','cmp','ro','ri','to','ld','night','inst','rwy','ga','pfto','pfld','ma','remark'];
 // Duty: DATA 시트 K열(직책), L열(승무 구성), M열(PIC 비율). 동기화하면 시트 값으로 갱신됨 (기본값은 시트와 동일)
 let duty=L('duty2',{pos:['CAP','F/O'],crew:[{n:'C+F',r:1},{n:'2C+1F',r:'2/3'},{n:'2C+2F',r:'1/2'}]});
@@ -59,7 +61,7 @@ function applyTheme(){
  $('#btheme').textContent=theme=='dark'?'☀':'☾';
  $('meta[name=theme-color]').content=theme=='dark'?'#0d1620':'#f3f5f7';
 }
-function show(v){['vlist','vform','vcfg'].forEach(x=>$('#'+x).classList.toggle('hide',x!==v));scrollTo(0,0)}
+function show(v){if(v!=='vlist')exitSel();['vlist','vform','vcfg'].forEach(x=>$('#'+x).classList.toggle('hide',x!==v));scrollTo(0,0)}
 const pb=p=>p.book||books[0];
 const saveLog=()=>{logs[book]=log;S('logs',logs)};
 function setBook(b){book=b;S('book',b);log=logs[b]||[];render();if(!logs[b])status('이 로그북은 아직 불러오지 않았습니다 — 동기화를 누르세요')}
@@ -74,23 +76,108 @@ function render(){
  const [y,m]=ym.split('-');
  $('#bname').textContent=book;
  $('#mlabel').textContent=`${y}년 ${+m}월 ▾`;$('#mpick').value=ym;
- const all=items();all.forEach(r=>r.pic=picOf(r));const it=all.filter(r=>(r.date||'').slice(0,7)==ym);
+ const all=items();all.forEach(r=>r.pic=picOf(r));
+ const q=Q.toLowerCase(),dd=r=>r.date||'';
+ const it=q?all.filter(r=>[r.flt,r.dep,r.arr,r.div,r.reg].some(v=>String(v||'').toLowerCase().includes(q))).sort((a,b)=>dd(b)<dd(a)?-1:dd(b)>dd(a)?1:0):all.filter(r=>dd(r).slice(0,7)==ym);
+ curMap=new Map(all.map(r=>[ikey(r),r]));
+ $('#vlist').classList.toggle('srch',!!q);
+ if(q)$('#mlabel').textContent='Search: '+Q;
  const cut=new Date(Date.now()-new Date().getTimezoneOffset()*6e4-90*864e5).toISOString().slice(0,10),td=today();
  let n1=0,n2=0;all.forEach(r=>{if(r.date>=cut&&r.date<=td){if(r.pfto)n1++;if(r.pfld)n2++}});
  $('#m90').textContent=`Last 90 days: TO ${n1}, LD ${n2}`;
  $('#mtot').innerHTML=`TOTAL PIC <b>${hm(all.reduce((s,r)=>s+(r.pic||0),0))}</b>`;
  $('#msum').innerHTML=`<b>${it.length}</b> FLT · BT <b>${sum(it.map(r=>r.block))}</b> AT <b>${sum(it.map(r=>r.air))}</b>`;
  const el=$('#list');
- el.innerHTML=it.length?'':'<p class="empty">이 달의 기록이 없습니다.</p>';
+ el.innerHTML=it.length?'':`<p class="empty">${q?'검색 결과가 없습니다.':'이 달의 기록이 없습니다.'}</p>`;
  it.forEach(r=>{
-  const d=document.createElement('div');d.className='card'+(r.wait?' pend':'');
-  const ap=parseAppr(r.appr);
-  d.innerHTML=`<div class="t"><div class="dt">${esc(r.date.slice(5))}</div><b>${esc(r.flt)}</b><span>${esc(r.dep||'---')}→${esc(r.arr||'---')}</span><span class="sp"></span>${pfTag('TO',r.pfto)}${pfTag('LD',r.pfld)}</div>
+  const d=document.createElement('div');d.className='card'+(r.wait?' pend':'');d.dataset.k=ikey(r);
+  const ap=parseAppr(r.appr),apt=(ap.type+' '+ap.rwy).trim(),dt=r.date||'';
+  d.innerHTML=`<i class="ck"></i><div class="t"><div class="dt"><span>${esc(dt.slice(5))}</span><span class="yr">(${esc(dt.slice(0,4))})</span><span class="sp"></span><span class="rg">${esc(r.reg||'')}</span></div><b>${esc(r.flt)}</b><span>${esc(r.dep||'---')}→${esc(r.arr||'---')}</span><span class="sp"></span>${pfTag('TO',r.pfto)}${pfTag('LD',r.pfld)}</div>
   <div class="tg"><div>R/O<b>${esc((r.ro||'--:--').replace('z',''))}</b></div><div>T/O<b>${esc((r.to||'--:--').replace('z',''))}</b></div><div>L/D<b>${esc((r.ld||'--:--').replace('z',''))}</b></div><div>R/I<b>${esc((r.ri||'--:--').replace('z',''))}</b></div></div>
-  <div class="sub"><span>Block <b>${esc(r.block||'-')}</b></span><span>Air <b>${esc(r.air||'-')}</b></span>${r.pic!=null?`<span>PIC <b>${hm(r.pic)}</b></span>`:''}<span>${esc(r.reg||'')}</span><span>${esc((ap.type+' '+ap.rwy).trim()||'-')}</span>${r.wait?'<span class="badge">전송 대기</span>':''}</div>`;
-  d.onclick=()=>openForm(r);el.appendChild(d);
+  <div class="sub"><span>Block <b>${esc(r.block||'-')}</b></span><span>Air <b>${esc(r.air||'-')}</b></span>${r.pic!=null?`<span>PIC <b>${hm(r.pic)}</b></span>`:''}</div>
+  <div class="sub ap"><span>${esc(apt||'-')}</span>${r.wait?'<span class="badge">전송 대기</span>':''}</div>`;
+  bindCard(d,r);el.appendChild(d);
  });
+ applySel();
  status();
+}
+// ---- 선택/삭제 ----
+function applySel(){
+ sel.forEach(k=>{if(!curMap.has(k))sel.delete(k)});
+ if(selMode&&!sel.size)selMode=false;
+ $('#list').classList.toggle('selmode',selMode);
+ $('#vlist').classList.toggle('selm',selMode);
+ $('#selbar').classList.toggle('hide',!selMode);
+ document.querySelectorAll('#list .card').forEach(c=>c.classList.toggle('sel',sel.has(c.dataset.k)));
+ $('#seld').textContent='Delete ('+sel.size+')';
+}
+function exitSel(){selMode=false;sel.clear();applySel()}
+// 카드 제스처: 왼쪽으로 스와이프 = 삭제 확인, 길게 누르기 = 선택 모드, 탭 = 열기/선택 토글
+function bindCard(d,r){
+ const k=ikey(r);let x0=0,y0=0,dx=0,id=null,tm=0,sw=false,sup=0;
+ const reset=()=>{d.style.transition='transform .18s';d.style.transform='';setTimeout(()=>{d.style.transition=''},200)};
+ d.addEventListener('pointerdown',e=>{
+  if(e.pointerType=='mouse'&&e.button!==0)return;
+  x0=e.clientX;y0=e.clientY;dx=0;sw=false;id=e.pointerId;clearTimeout(tm);
+  if(!selMode)tm=setTimeout(()=>{sup=Date.now()+600;id=null;selMode=true;sel.add(k);applySel();navigator.vibrate&&navigator.vibrate(30)},500);
+ });
+ d.addEventListener('pointermove',e=>{
+  if(e.pointerId!==id)return;
+  const mx=e.clientX-x0,my=e.clientY-y0;
+  if(Math.abs(mx)>8||Math.abs(my)>8)clearTimeout(tm);
+  if(selMode)return;
+  if(!sw&&mx<-12&&Math.abs(mx)>Math.abs(my)*1.5){sw=true;try{d.setPointerCapture(e.pointerId)}catch{}}
+  if(sw){dx=Math.min(0,mx);d.style.transform=`translateX(${dx}px)`}
+ });
+ const end=(e,cancel)=>{
+  clearTimeout(tm);
+  if(e.pointerId!==id)return;id=null;
+  if(sw){sup=Date.now()+400;const go=!cancel&&dx<-90;sw=false;reset();if(go)askDelete([r])}
+ };
+ d.addEventListener('pointerup',e=>end(e,false));
+ d.addEventListener('pointercancel',e=>end(e,true));
+ d.addEventListener('contextmenu',e=>e.preventDefault());
+ d.onclick=()=>{
+  if(Date.now()<sup)return;
+  if(selMode){sel.has(k)?sel.delete(k):sel.add(k);applySel()}else openForm(r);
+ };
+}
+function ask(msg){
+ return new Promise(res=>{
+  $('#dmsg').textContent=msg;$('#dlg').classList.remove('hide');
+  const f=v=>{$('#dlg').classList.add('hide');$('#dyes').onclick=$('#dno').onclick=$('#dlg').onclick=null;res(v)};
+  $('#dyes').onclick=()=>f(true);$('#dno').onclick=()=>f(false);
+  $('#dlg').onclick=e=>{if(e.target.id=='dlg')f(false)};
+ });
+}
+async function askDelete(a){
+ if(!a.length)return;
+ const t=r=>`${r.flt} ${r.dep||'---'}→${r.arr||'---'} (${(r.date||'').slice(5)})`;
+ if(await ask(a.length==1?`Delete ${t(a[0])}?`:`Delete ${a.length} flights?`))doDelete(a);
+}
+// 전송 전 입력(add)은 대기열에서 바로 제거, 시트에 있는 행은 삭제 요청을 대기열에 넣음 (동기화 때 전송)
+function doDelete(a){
+ const rows=[];
+ a.forEach(r=>{
+  if(r.pid)pend=pend.filter(p=>p.id!=r.pid);
+  else if(r.row)rows.push({row:r.row,flt:r.flt,date:r.date});
+ });
+ if(rows.length){
+  const rs=new Set(rows.map(x=>x.row));
+  log=log.filter(x=>!rs.has(x.row));
+  pend.push({id:uid(),type:'delete',book,rows});
+ }
+ S('pend',pend);saveLog();exitSel();render();
+}
+// 시트에서 행이 삭제되면 그 아래 행 번호가 당겨지므로, 대기 중인 수정/삭제의 행 번호도 맞춤
+function shiftRows(b,done){
+ if(!done.length)return;
+ const adj=n=>n-done.filter(d=>d<n).length;
+ pend.forEach(q=>{
+  if(pb(q)!=b)return;
+  if(q.type=='update')q.row=adj(q.row);
+  else if(q.type=='delete')q.rows.forEach(x=>x.row=adj(x.row));
+ });
 }
 function updDur(){
  $('#fblock').textContent=diff($('#f_ro').value,$('#f_ri').value)||'--:--';
@@ -106,6 +193,7 @@ function openForm(r){
  if(!r)$('#f_date').value=today();
  $('#gpxr').textContent='';
  $('#brefill').classList.toggle('hide',!(r&&cur.row));
+ curItem=r||null;$('#bdel').classList.toggle('hide',!r);
  ['rwy','apprRwy'].forEach(k=>$('#s_'+k).dataset.x='0');
  updDur();rwSync();show('vform');grow();
 }
@@ -143,10 +231,13 @@ async function sync(){
  try{
   status('통신 확인 중…');
   try{await call('ping',{},15000)}catch(e){throw new Error(e.server?e.message:'통신 실패: '+(e.name=='AbortError'?'시간 초과(15초)':e.message)+' — 웹앱 URL과 배포 설정을 확인하세요')}
-  const list=[...pend];let i=0;
+  const list=[...pend];let i=0,skip=0;
   for(const p of list){
    status(`전송 중 ${++i}/${list.length} (항공 데이터 조회 포함)`);
-   await call(p.type,p.type=='add'?{sheet:pb(p),entry:p.entry}:{sheet:pb(p),row:p.row,entry:p.entry,refill:p.refill},45000);
+   if(p.type=='delete'){
+    const j=await call('delete',{sheet:pb(p),rows:p.rows},45000);
+    skip+=(j.skipped||[]).length;shiftRows(pb(p),j.done||[]);
+   }else await call(p.type,p.type=='add'?{sheet:pb(p),entry:p.entry}:{sheet:pb(p),row:p.row,entry:p.entry,refill:p.refill},45000);
    pend=pend.filter(x=>x.id!=p.id);S('pend',pend);
   }
   status('기록 불러오는 중…');
@@ -156,7 +247,7 @@ async function sync(){
   if(lr.routes){routes=lr.routes;S('routes',routes)}
   if(lr.duty&&lr.duty.pos&&lr.duty.crew&&lr.duty.crew.length){duty=lr.duty;S('duty2',duty);fillDuty()}
   if(lr.types&&lr.types.main&&lr.types.main.length){types=lr.types;S('types2',types);renderAppr()}
-  last=new Date().toLocaleString('ko-KR',{hour12:false});S('last',last);render();
+  last=new Date().toLocaleString('ko-KR',{hour12:false});S('last',last);render();if(skip)status('⚠ '+skip+'건은 시트 내용이 달라 삭제하지 않았습니다');
  }catch(e){status('⚠ '+e.message)}
  finally{busy=false;$('#bsync').disabled=false}
 }
@@ -298,8 +389,8 @@ $('#bfr').onclick=()=>{
  }
  $('#gpxr').textContent='편명 '+f+' 복사됨 — FR24 검색창에 붙여넣으세요';
 };
-function moveMonth(d){const[y,m]=ym.split('-').map(Number),x=new Date(y,m-1+d,1);ym=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0');render()}
-$('#mpick').addEventListener('change',e=>{if(e.target.value){ym=e.target.value;render()}});
+function moveMonth(d){exitSel();const[y,m]=ym.split('-').map(Number),x=new Date(y,m-1+d,1);ym=x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0');render()}
+$('#mpick').addEventListener('change',e=>{if(e.target.value){exitSel();ym=e.target.value;render()}});
 $('#bprev').onclick=()=>moveMonth(-1);$('#bnext').onclick=()=>moveMonth(1);
 $('#btheme').onclick=()=>{theme=theme=='dark'?'light':'dark';S('theme',theme);applyTheme()};
 $('#bsync').onclick=sync;$('#bnew').onclick=()=>openForm();$('#bcancel').onclick=()=>show('vlist');
@@ -309,6 +400,21 @@ $('#bcs').onclick=()=>{
  cfg={url:$('#c_url').value.trim(),token:$('#c_tok').value.trim()};
  Object.keys(DEF).forEach(k=>cfg[k]=+$('#c_'+k).value||DEF[k]);
  S('cfg',cfg);show('vlist');
+};
+// 검색: 필터 버튼으로 검색창 열기/닫기. 편명·출발·도착·DIV·REG에 검색어가 포함된 비행을 전체 기간에서 표시
+function doSearch(){Q=$('#q').value.trim();exitSel();render();$('#q').blur()}
+$('#bsearch').onclick=()=>{
+ const on=$('#sbar').classList.contains('hide');
+ $('#sbar').classList.toggle('hide',!on);$('#bsearch').classList.toggle('on',on);
+ if(on)$('#q').focus();else{Q='';$('#q').value='';exitSel();render()}
+};
+$('#bq').onclick=doSearch;
+$('#q').addEventListener('keydown',e=>{if(e.key=='Enter')doSearch()});
+$('#selc').onclick=exitSel;
+$('#seld').onclick=()=>askDelete([...sel].map(k=>curMap.get(k)).filter(Boolean));
+$('#bdel').onclick=async()=>{
+ const r=curItem;if(!r)return;
+ if(await ask(`Delete ${r.flt} ${r.dep||'---'}→${r.arr||'---'} (${(r.date||'').slice(5)})?`)){doDelete([r]);show('vlist')}
 };
 addEventListener('online',()=>status('신호 감지됨 — 연결이 안정되면 동기화를 누르세요'));
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');

@@ -14,7 +14,8 @@
 <section id="vlist">
  <header>
   <div class="row"><button class="ttl" id="btitle"><b>Flight Logbook ▾</b><small id="bname"></small></button><span class="sp"></span>
-   <button class="ib" id="btheme" aria-label="화면 밝기 전환"></button><button class="p" id="bsync">Sync</button></div>
+   <button class="ib" id="bsearch" aria-label="Search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg></button><button class="ib" id="btheme" aria-label="화면 밝기 전환"></button><button class="p" id="bsync">Sync</button></div>
+  <div id="sbar" class="row hide"><input id="q" type="search" placeholder="Flight · DEP · ARR · DIV · REG" enterkeyhint="search" autocomplete="off" autocapitalize="off"><button class="p" id="bq">Search</button></div>
   <div id="bookMenu" class="menu hide"></div>
   <div id="st"></div>
   <div class="mon row"><button class="ib" id="bprev" aria-label="Prev Month">‹</button>
@@ -66,6 +67,7 @@
    <div><label>Manual/Auto</label><select id="f_ma"><option></option><option>Manual</option><option>Auto</option></select></div>
    <div class="full" id="apprBox"><label>Approach</label><div id="apprBtns" class="seg"></div><div id="apprEtc" class="seg hide"></div></div></div>
   <label>Remark</label><textarea id="f_remark" rows="1"></textarea>
+  <button id="bdel" class="wide danger hide">Delete</button>
   <button id="brefill" class="hide wide" style="display:none">Save + 항공 데이터 재조회</button>
  </main>
 </section>
@@ -86,5 +88,7 @@
   <button class="p wide" id="bcs">Save</button>
  </main>
 </section>
+<div id="selbar" class="hide"><button id="selc">Cancel</button><span class="sp"></span><button class="danger" id="seld">Delete (0)</button></div>
+<div id="dlg" class="hide"><div class="box"><p id="dmsg"></p><div class="row"><button id="dno">Cancel</button><button id="dyes" class="danger">Delete</button></div></div></div>
 <script src="app.js"></script>
 </body></html>
