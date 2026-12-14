@@ -8,7 +8,23 @@ let ym=today().slice(0,7);
 // 시트 컬럼과 같은 이름의 입력칸 (#f_키). pfto/pfld 값: ''=없음, '1'=주간, '1n'=야간
 const TIMEK=['ro','ri','to','ld'],tv=v=>{const m=/^(\d+):(\d+)/.exec(v||'');return m?m[1].padStart(2,'0')+':'+m[2]:''};
 let rwy={};
-const TK=['flt','date','reg','dep','arr','div','ro','ri','to','ld','night','inst','rwy','ga','pfto','pfld','ma','crew'];
+const TK=['flt','date','reg','dep','arr','div','duty','cmp','ro','ri','to','ld','night','inst','rwy','ga','pfto','pfld','ma','remark'];
+// Duty: DATA 시트 K열(직책), L열(승무 구성), M열(PIC 비율). 동기화하면 시트 값으로 갱신됨 (기본값은 시트와 동일)
+let duty=L('duty2',{pos:['CAP','F/O'],crew:[{n:'C+F',r:1},{n:'2C+1F',r:'2/3'},{n:'2C+2F',r:'1/2'}]});
+const rat=v=>{if(typeof v=='number')return v;const m=/^\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*$/.exec(v||'');return m?+m[1]/+m[2]:(parseFloat(v)||0)};
+// PIC = Block × 비율, Duty가 CAP이고 Crew가 선택됐을 때만 (분 단위 반올림). 아니면 null
+function picMin(block,d,c){
+ const b=mins(block),x=duty.crew.find(z=>z.n==c);
+ if(b==null||d!=='CAP'||!x)return null;
+ return Math.round(b*rat(x.r));
+}
+const picOf=r=>picMin(r.block,r.duty,r.cmp);
+function fillDuty(){
+ const o=a=>'<option value=""></option>'+a.map(x=>`<option>${esc(x)}</option>`).join('');
+ const d=$('#f_duty').value,c=$('#f_cmp').value;
+ $('#f_duty').innerHTML=o(duty.pos);$('#f_cmp').innerHTML=o(duty.crew.map(x=>x.n));
+ $('#f_duty').value=d;$('#f_cmp').value=c;
+}
 let types=L('types2',{main:['ILS','RNP','VISUAL'],etc:['ILS_PRM','LOC','VOR','LDA','CIRCLING']}),apprSel='',etcOpen=false,routes=L('routes',{});
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2);
@@ -58,19 +74,20 @@ function render(){
  const [y,m]=ym.split('-');
  $('#bname').textContent=book;
  $('#mlabel').textContent=`${y}년 ${+m}월 ▾`;$('#mpick').value=ym;
- const all=items(),it=all.filter(r=>(r.date||'').slice(0,7)==ym);
+ const all=items();all.forEach(r=>r.pic=picOf(r));const it=all.filter(r=>(r.date||'').slice(0,7)==ym);
  const cut=new Date(Date.now()-new Date().getTimezoneOffset()*6e4-90*864e5).toISOString().slice(0,10),td=today();
  let n1=0,n2=0;all.forEach(r=>{if(r.date>=cut&&r.date<=td){if(r.pfto)n1++;if(r.pfld)n2++}});
  $('#m90').textContent=`Last 90 days: TO ${n1}, LD ${n2}`;
+ $('#mtot').innerHTML=`TOTAL PIC <b>${hm(all.reduce((s,r)=>s+(r.pic||0),0))}</b>`;
  $('#msum').innerHTML=`<b>${it.length}</b> Flights · Block <b>${sum(it.map(r=>r.block))}</b> · Air <b>${sum(it.map(r=>r.air))}</b>`;
  const el=$('#list');
  el.innerHTML=it.length?'':'<p class="empty">이 달의 기록이 없습니다.</p>';
  it.forEach(r=>{
   const d=document.createElement('div');d.className='card'+(r.wait?' pend':'');
   const ap=parseAppr(r.appr);
-  d.innerHTML=`<div class="t"><b>${esc(r.flt)}</b><span>${esc(r.dep||'---')}→${esc(r.arr||'---')}</span><small>${esc(r.date.slice(5))}</small><span class="sp"></span>${pfTag('TO',r.pfto)}${pfTag('LD',r.pfld)}</div>
+  d.innerHTML=`<div class="t"><div class="dt">${esc(r.date.slice(5))}</div><b>${esc(r.flt)}</b><span>${esc(r.dep||'---')}→${esc(r.arr||'---')}</span><span class="sp"></span>${pfTag('TO',r.pfto)}${pfTag('LD',r.pfld)}</div>
   <div class="tg"><div>R/O<b>${esc((r.ro||'--:--').replace('z',''))}</b></div><div>T/O<b>${esc((r.to||'--:--').replace('z',''))}</b></div><div>L/D<b>${esc((r.ld||'--:--').replace('z',''))}</b></div><div>R/I<b>${esc((r.ri||'--:--').replace('z',''))}</b></div></div>
-  <div class="sub"><span>Block <b>${esc(r.block||'-')}</b></span><span>Air <b>${esc(r.air||'-')}</b></span><span>${esc(r.reg||'')}</span><span>${esc((ap.type+' '+ap.rwy).trim()||'-')}</span>${r.wait?'<span class="badge">전송 대기</span>':''}</div>`;
+  <div class="sub"><span>Block <b>${esc(r.block||'-')}</b></span><span>Air <b>${esc(r.air||'-')}</b></span>${r.pic!=null?`<span>PIC <b>${hm(r.pic)}</b></span>`:''}<span>${esc(r.reg||'')}</span><span>${esc((ap.type+' '+ap.rwy).trim()||'-')}</span>${r.wait?'<span class="badge">전송 대기</span>':''}</div>`;
   d.onclick=()=>openForm(r);el.appendChild(d);
  });
  status();
@@ -78,6 +95,8 @@ function render(){
 function updDur(){
  $('#fblock').textContent=diff($('#f_ro').value,$('#f_ri').value)||'--:--';
  $('#fair').textContent=diff($('#f_to').value,$('#f_ld').value)||'--:--';
+ const p=picMin(diff($('#f_ro').value,$('#f_ri').value),$('#f_duty').value,$('#f_cmp').value);
+ $('#fpic').textContent=p==null?'--:--':hm(p);
 }
 function openForm(r){
  cur=r?{pid:r.pid,row:r.pid?null:r.row}:{};
@@ -135,6 +154,7 @@ async function sync(){
   if(lr.books&&lr.books.length){books=lr.books;S('books',books)}
   if(lr.book)book=lr.book;S('book',book);log=lr.rows;saveLog();
   if(lr.routes){routes=lr.routes;S('routes',routes)}
+  if(lr.duty&&lr.duty.pos&&lr.duty.crew&&lr.duty.crew.length){duty=lr.duty;S('duty2',duty);fillDuty()}
   if(lr.types&&lr.types.main&&lr.types.main.length){types=lr.types;S('types2',types);renderAppr()}
   last=new Date().toLocaleString('ko-KR',{hour12:false});S('last',last);render();
  }catch(e){status('⚠ '+e.message)}
@@ -226,6 +246,7 @@ $('#gpxf').onchange=async e=>{
  e.target.value='';
 };
 ['ro','ri','to','ld'].forEach(k=>$('#f_'+k).addEventListener('input',updDur));
+['duty','cmp'].forEach(k=>$('#f_'+k).addEventListener('change',updDur));
 // 시간 칸: 비어 있을 때 시간 휠이 00:00부터 시작 (고르지 않고 닫으면 다시 빈칸)
 ['ro','to','ld','ri','night','inst'].forEach(k=>{const el=$('#f_'+k);
  el.addEventListener('focus',()=>{if(!el.value){el.value='00:00';el.dataset.e='1'}});
@@ -236,8 +257,8 @@ $('#f_flt').addEventListener('change',()=>{
  const r=routes[$('#f_flt').value.trim().toUpperCase().replace(/\s/g,'')];
  if(r&&!$('#f_dep').value&&!$('#f_arr').value){$('#f_dep').value=r.dep;$('#f_arr').value=r.arr}
 });
-function grow(){const t=$('#f_crew');t.style.height='auto';t.style.height=t.scrollHeight+'px'}
-$('#f_crew').addEventListener('input',grow);
+function grow(){const t=$('#f_remark');t.style.height='auto';t.style.height=t.scrollHeight+'px'}
+$('#f_remark').addEventListener('input',grow);
 // 공항 코드(IATA/ICAO)로 활주로 드롭다운: runways.json (OurAirports, 공개 데이터). 마지막 항목 "직접입력"
 const RW={rwy:'dep',apprRwy:'arr'};
 // 활주로 칸은 DEP/ARR 입력과 연결하지 않고, 칸을 열거나 누를 때 그 시점의 공항 코드로 목록을 만듦
@@ -291,4 +312,4 @@ $('#bcs').onclick=()=>{
 };
 addEventListener('online',()=>status('신호 감지됨 — 연결이 안정되면 동기화를 누르세요'));
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
-applyTheme();renderAppr();render();if(!cfg.url)openCfg();
+applyTheme();renderAppr();fillDuty();render();if(!cfg.url)openCfg();

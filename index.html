@@ -18,7 +18,7 @@
   <div id="bookMenu" class="menu hide"></div>
   <div id="st"></div>
   <div class="mon row"><button class="ib" id="bprev" aria-label="Prev Month">‹</button>
-   <div class="sp ctr"><div class="mpick"><b id="mlabel"></b><input type="month" id="mpick" aria-label="년월 선택"></div><div id="msum" class="mono"></div><div id="m90" class="mono"></div></div>
+   <div class="sp ctr"><div class="mpick"><b id="mlabel"></b><input type="month" id="mpick" aria-label="년월 선택"></div><div id="msum" class="mono"></div><div id="m90" class="mono"></div><div id="mtot" class="mono"></div></div>
    <button class="ib" id="bnext" aria-label="Next Month">›</button></div>
  </header>
  <main>
@@ -32,7 +32,7 @@
 <section id="vform" class="hide">
  <header>
   <div class="row"><button id="bcancel">Cancel</button><h1 id="ftitle" class="sp ctr">New Flight</h1><button class="p" id="bsave">Save</button></div>
-  <div class="dur mono"><span>Block <b id="fblock">--:--</b></span><span>Airborne <b id="fair">--:--</b></span></div>
+  <div class="dur mono"><span>Block <b id="fblock">--:--</b></span><span>Airborne <b id="fair">--:--</b></span><span>PIC <b id="fpic">--:--</b></span></div>
  </header>
  <main>
   <div class="g"><div><label>Flt No. *</label><input id="f_flt" placeholder="KE702" autocapitalize="characters"></div>
@@ -44,6 +44,9 @@
   <div class="g">
    <div><label>DIV</label><input id="f_div"></div>
    <div><label>G/A</label><input id="f_ga"></div></div>
+  <div class="g">
+   <div><label>Duty</label><select id="f_duty"></select></div>
+   <div><label>Crew</label><select id="f_cmp"></select></div></div>
   <div class="g4">
    <div><label>R/O</label><input id="f_ro" type="time" class="mono tm"></div>
    <div><label>T/O</label><input id="f_to" type="time" class="mono tm"></div>
@@ -62,7 +65,7 @@
    <div><label>PF L/D</label><select id="f_pfld"><option value="">None</option><option value="1">Day</option><option value="1n">Night</option></select></div>
    <div><label>Manual/Auto</label><select id="f_ma"><option></option><option>Manual</option><option>Auto</option></select></div>
    <div class="full" id="apprBox"><label>Approach</label><div id="apprBtns" class="seg"></div><div id="apprEtc" class="seg hide"></div></div></div>
-  <label>Remark</label><textarea id="f_crew" rows="1"></textarea>
+  <label>Remark</label><textarea id="f_remark" rows="1"></textarea>
   <button id="brefill" class="hide wide" style="display:none">Save + 항공 데이터 재조회</button>
  </main>
 </section>

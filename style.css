@@ -76,7 +76,7 @@ input,select{height:44px}
 input[type=date],input[type=time]{line-height:42px}
 input[type=date]::-webkit-datetime-edit,input[type=time]::-webkit-datetime-edit{line-height:42px;height:42px}
 input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and-time-value{height:42px;line-height:42px}
-.dur{font-size:18px;gap:22px}
+.dur{font-size:18px;gap:4px 18px;flex-wrap:wrap}
 .dur b{font-weight:600}
 /* 카드: 시각 숫자는 작게, Block/Air는 크고 굵게 */
 .tg b{font-size:13px}
@@ -102,3 +102,8 @@ input[type=date]::-webkit-date-and-time-value,input[type=time]::-webkit-date-and
 .gc i{font:500 14px var(--mono);font-style:normal;color:var(--mute);width:16px;text-align:center}
 .gc select{width:84px;height:40px;text-align:center;text-align-last:center;background:var(--bg);color:var(--tm);font:500 16px var(--mono);border-radius:8px;padding:0 4px}
 .gc u{text-decoration:none;font-size:12px;color:var(--mute);width:34px}
+/* 목록 카드: 날짜가 윗줄, 편명·구간이 아랫줄 */
+.t{gap:2px 8px}
+.t .dt{flex:0 0 100%;font:13px var(--mono);color:var(--mute)}
+#mtot{font-size:14px;margin-top:2px;color:var(--mute)}
+#mtot b{font-size:17px;font-weight:700;color:var(--ink)}
