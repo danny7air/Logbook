@@ -459,9 +459,12 @@ $('#bsync').onclick=sync;$('#bnew').onclick=()=>openForm();$('#bcancel').onclick
 $('#bsave').onclick=()=>save(false);$('#brefill').onclick=()=>save(true);
 $('#bcfg').onclick=openCfg;$('#bcb').onclick=()=>show('vlist');
 $('#bcs').onclick=()=>{
+ const old=cfg;
  cfg={url:$('#c_url').value.trim(),token:$('#c_tok').value.trim()};
  Object.keys(DEF).forEach(k=>cfg[k]=+$('#c_'+k).value||DEF[k]);
  S('cfg',cfg);show('vlist');
+ // 처음 설정하거나 URL/토큰을 바꿨거나 활주로 목록이 아직 없으면, 저장 직후 자동으로 동기화 (기록 + 공항/활주로 정보를 받아 옴)
+ if(cfg.url&&cfg.token&&(cfg.url!==old.url||cfg.token!==old.token||!L('rw2',null)))sync();
 };
 // 검색: 필터 버튼으로 검색창 열기/닫기. 편명·출발·도착·DIV·REG에 검색어가 포함된 비행을 전체 기간에서 표시
 function doSearch(){Q=$('#q').value.trim();exitSel();render();$('#q').blur()}
