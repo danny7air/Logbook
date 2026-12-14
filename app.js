@@ -92,7 +92,7 @@ function render(){
  it.forEach(r=>{
   const d=document.createElement('div');d.className='card'+(r.wait?' pend':'');d.dataset.k=ikey(r);
   const ap=parseAppr(r.appr),apt=(ap.type+' '+ap.rwy).trim(),dt=r.date||'';
-  d.innerHTML=`<i class="ck"></i><div class="t"><div class="dt"><span>${esc(dt.slice(5))}</span><span class="yr">(${esc(dt.slice(0,4))})</span><span class="sp"></span><span class="rg">${esc(r.reg||'')}</span></div><b>${esc(r.flt)}</b><span>${esc(r.dep||'---')}→${esc(r.arr||'---')}</span><span class="sp"></span>${pfTag('TO',r.pfto)}${pfTag('LD',r.pfld)}</div>
+  d.innerHTML=`<i class="ck"></i><div class="t"><div class="dt"><span>${esc(dt.slice(5))}</span><span class="yr">(${esc(dt.slice(0,4))})</span><span class="rg">${esc(r.reg||'')}</span></div><b>${esc(r.flt)}</b><span>${esc(r.dep||'---')}→${esc(r.arr||'---')}</span><span class="sp"></span>${pfTag('TO',r.pfto)}${pfTag('LD',r.pfld)}</div>
   <div class="tg"><div>R/O<b>${esc((r.ro||'--:--').replace('z',''))}</b></div><div>T/O<b>${esc((r.to||'--:--').replace('z',''))}</b></div><div>L/D<b>${esc((r.ld||'--:--').replace('z',''))}</b></div><div>R/I<b>${esc((r.ri||'--:--').replace('z',''))}</b></div></div>
   <div class="sub"><span>Block <b>${esc(r.block||'-')}</b></span><span>Air <b>${esc(r.air||'-')}</b></span>${r.pic!=null?`<span>PIC <b>${hm(r.pic)}</b></span>`:''}</div>
   <div class="sub ap"><span>${esc(apt||'-')}</span>${r.wait?'<span class="badge">전송 대기</span>':''}</div>`;
