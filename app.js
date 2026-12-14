@@ -22,11 +22,21 @@ function picMin(block,d,c){
 }
 const picOf=r=>picMin(r.block,r.duty,r.cmp);
 function fillDuty(){
- const o=a=>'<option value=""></option>'+a.map(x=>`<option>${esc(x)}</option>`).join('');
- const d=$('#f_duty').value,c=$('#f_cmp').value;
- $('#f_duty').innerHTML=o(duty.pos);$('#f_cmp').innerHTML=o(duty.crew.map(x=>x.n));
- $('#f_duty').value=d;$('#f_cmp').value=c;
+ const c=$('#f_cmp').value;
+ $('#f_cmp').innerHTML='<option value=""></option>'+duty.crew.map(x=>`<option>${esc(x.n)}</option>`).join('');
+ $('#f_cmp').value=c;
+ renderDuty();
 }
+// Duty는 선택창 대신 버튼(CAP, F/O). 같은 버튼을 다시 누르면 선택 해제
+function renderDuty(){
+ const v=$('#f_duty').value;
+ $('#dutyBtns').innerHTML=duty.pos.map(x=>`<button type="button" data-d="${esc(x)}" class="${v==x?'on':''}">${esc(x)}</button>`).join('');
+}
+$('#dutyBtns').onclick=e=>{
+ const b=e.target.closest('button');if(!b)return;
+ const h=$('#f_duty');h.value=h.value==b.dataset.d?'':b.dataset.d;
+ renderDuty();updDur();
+};
 let types=L('types2',{main:['ILS','RNP','VISUAL'],etc:['ILS_PRM','LOC','VOR','LDA','CIRCLING']}),apprSel='',etcOpen=false,routes=L('routes',{});
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const uid=()=>Math.random().toString(36).slice(2);
@@ -210,6 +220,7 @@ function openForm(r){
  cur=r?{pid:r.pid,row:r.pid?null:r.row}:{};
  $('#ftitle').textContent=r?(r.flt+' 수정'):'새 비행';
  TK.forEach(k=>{let v=r?r[k]||'':'';if(TIMEK.includes(k)||k=='night'||k=='inst')v=tv(v);$('#f_'+k).value=v});
+ renderDuty();
  const ap=parseAppr(r&&r.appr);apprSel=ap.type;etcOpen=types.etc.includes(apprSel);renderAppr();$('#f_apprRwy').value=ap.rwy;
  if(!r)$('#f_date').value=today();
  $('#gpxr').textContent='';
