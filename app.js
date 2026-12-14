@@ -90,7 +90,7 @@ function render(){
  $('#mlabel').textContent=`${y}년 ${+m}월 ▾`;$('#mpick').value=ym;
  const all=items();all.forEach(r=>r.pic=picOf(r));
  const q=Q.toLowerCase(),dd=r=>r.date||'';
- const it=q?all.filter(r=>[r.flt,r.dep,r.arr,r.div,r.reg].some(v=>String(v||'').toLowerCase().includes(q))).sort((a,b)=>dd(b)<dd(a)?-1:dd(b)>dd(a)?1:0):all.filter(r=>dd(r).slice(0,7)==ym);
+ const it=q?all.filter(r=>[r.flt,r.dep,r.arr,r.div,r.reg,r.remark].some(v=>String(v||'').toLowerCase().includes(q))).sort((a,b)=>dd(b)<dd(a)?-1:dd(b)>dd(a)?1:0):all.filter(r=>dd(r).slice(0,7)==ym);
  curMap=new Map(all.map(r=>[ikey(r),r]));
  $('#vlist').classList.toggle('srch',!!q);
  if(q)$('#mlabel').textContent='Search: '+Q;
