@@ -201,7 +201,17 @@ function analyze(P,th){
  return r;
 }
 //</GPX>
+const WHEEL={vro:[1,30,1],vto:[70,250,10],vair:[100,400,10],vld:[70,250,10],vri:[1,30,1],hold:[1,15,1]};
+function fillWheel(){
+ Object.keys(WHEEL).forEach(k=>{
+  const [a,b,s]=WHEEL[k],cur=+cfg[k],v=[];
+  for(let x=a;x<=b;x+=s)v.push(x);
+  if(!v.includes(cur)){v.push(cur);v.sort((x,y)=>x-y)}
+  $('#c_'+k).innerHTML=v.map(x=>`<option>${x}</option>`).join('');
+ });
+}
 function openCfg(){
+ fillWheel();
  $('#c_url').value=cfg.url;$('#c_tok').value=cfg.token;
  Object.keys(DEF).forEach(k=>$('#c_'+k).value=cfg[k]);show('vcfg');
 }
