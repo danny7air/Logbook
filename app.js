@@ -201,7 +201,7 @@ function analyze(P,th){
  return r;
 }
 //</GPX>
-const WHEEL={vro:[1,30,1],vto:[70,250,10],vair:[100,400,10],vld:[70,250,10],vri:[1,30,1],hold:[1,15,1]};
+const WHEEL={vro:[1,30,1],vto:[10,250,10],vair:[10,400,10],vld:[5,250,10],vri:[1,30,1],hold:[1,15,1]};
 function fillWheel(){
  Object.keys(WHEEL).forEach(k=>{
   const [a,b,s]=WHEEL[k],cur=+cfg[k],v=[];
