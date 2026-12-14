@@ -1,4 +1,4 @@
-:root{--bg:#0d1620;--card:#152433;--line:#233a50;--ink:#e8eef3;--mute:#8aa0b2;--acc:#f5b84a;--onacc:#1a1204;--tm:#f5b84a;--pend:#4fb3a6;
+:root{--bg:#0d1620;--card:#152433;--line:#233a50;--ink:#e8eef3;--mute:#8aa0b2;--acc:#f5b84a;--onacc:#1a1204;--tm:#f5b84a;--pend:#49a498;
 --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace}
 [data-theme=light]{--bg:#f3f5f7;--card:#fff;--line:#d5dde4;--ink:#14202b;--mute:#566878;--acc:#1f4e79;--onacc:#fff;--tm:#8a5200;--pend:#0b6b60}
 *{box-sizing:border-box}
@@ -137,4 +137,4 @@ button.ib.on{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
 .srch #bprev,.srch #bnext{visibility:hidden}
 .srch .mpick input{pointer-events:none}
 main,header{max-width:1024px;margin-left:auto;margin-right:auto}
-.pendb{display:inline-block;background:#4fb3a6;color:#fff;font-weight:700;border-radius:6px;padding:1px 8px}
+.pendb{display:inline-block;background:#49a498;color:#fff;font-weight:700;border-radius:6px;padding:1px 8px}
