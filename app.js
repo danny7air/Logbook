@@ -62,7 +62,8 @@ function render(){
  const cut=new Date(Date.now()-new Date().getTimezoneOffset()*6e4-90*864e5).toISOString().slice(0,10),td=today();
  let n1=0,n2=0;all.forEach(r=>{if(r.date>=cut&&r.date<=td){if(r.pfto)n1++;if(r.pfld)n2++}});
  $('#m90').textContent=`Last 90 days: TO ${n1}, LD ${n2}`;
- $('#msum').innerHTML=`<b>${it.length}</b> Flights · Block <b>${sum(it.map(r=>r.block))}</b> · Air <b>${sum(it.map(r=>r.air))}</b>`;
+ const el = document.querySelector('#msum') || $('#msum')[0];
+ el.innerHTML = `<b>${it.length}</b> Flights<br>Block <b>${sum(it.map(r => r.block))}</b> · Air <b>${sum(it.map(r => r.air))}</b>`;
  const el=$('#list');
  el.innerHTML=it.length?'':'<p class="empty">이 달의 기록이 없습니다.</p>';
  it.forEach(r=>{
