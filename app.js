@@ -1,6 +1,7 @@
 const $=s=>document.querySelector(s);
 const L=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},S=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 const DEF={vro:10,vto:100,vair:200,vld:150,vri:10,hold:7};
+let sver=L('sver','');   // 서버 본 코드 버전. Sync 때 서버가 알려 주며(Code.js의 CODE_VERSION) 화면 맨 아래에 표시
 let cfg={...DEF,...L('cfg',{url:'',token:''})},books=L('books',['LOG']),book=L('book','LOG'),logs=L('logs',null)||{[L('book','LOG')]:L('log',[])},log,pend=L('pend',[]),last=L('last',''),theme=L('theme','dark'),cur={},busy=false;
 log=logs[book]||[];
 const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
@@ -276,7 +277,7 @@ async function sync(){
  busy=true;$('#bsync').disabled=true;
  try{
   status('통신 확인 중…');
-  try{await call('ping',{},15000)}catch(e){throw new Error(e.server?e.message:'통신 실패: '+(e.name=='AbortError'?'시간 초과(15초)':e.message)+' — 웹앱 URL과 배포 설정을 확인하세요')}
+  try{const pj=await call('ping',{},15000);if(pj.ver){sver=String(pj.ver);S('sver',sver);$('#ver').textContent=sver}}catch(e){throw new Error(e.server?e.message:'통신 실패: '+(e.name=='AbortError'?'시간 초과(15초)':e.message)+' — 웹앱 URL과 배포 설정을 확인하세요')}
   const list=[...pend];let i=0,skip=0;const conf=[];
   for(const p of list){
    status(`전송 중 ${++i}/${list.length} (항공 데이터 조회 포함)`);
@@ -489,4 +490,4 @@ $('#bdel').onclick=async()=>{
 };
 addEventListener('online',()=>status('신호 감지됨 — 연결이 안정되면 동기화를 누르세요'));
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
-applyTheme();renderAppr();fillDuty();render();if(!cfg.url)openCfg();
+$('#ver').textContent=sver;applyTheme();renderAppr();fillDuty();render();if(!cfg.url)openCfg();
