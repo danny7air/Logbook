@@ -7,7 +7,7 @@ const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOStr
 let ym=today().slice(0,7);
 // 시트 컬럼과 같은 이름의 입력칸 (#f_키). pfto/pfld 값: ''=없음, '1'=주간, '1n'=야간
 const TIMEK=['ro','ri','to','ld'],tv=v=>{const m=/^(\d+):(\d+)/.exec(v||'');return m?m[1].padStart(2,'0')+':'+m[2]:''};
-let rwy={},rwver=L('rwver','');
+let rwy={},aptver=L('aptver',''),apts=L('apts',[]);   // 공항 목록: airports.json (GitHub) 에서 받아 폰에 저장
 let sel=new Set(),selMode=false,Q='',curItem=null,curMap=new Map();
 const ikey=r=>r.pid?'p'+r.pid:(r.id?'i'+r.id:'r'+r.row);
 const TK=['flt','date','reg','dep','arr','div','duty','cmp','ro','ri','to','ld','night','inst','rwy','ga','pfto','pfld','ma','remark'];
@@ -298,10 +298,7 @@ async function sync(){
   if(lr.book)book=lr.book;S('book',book);log=lr.rows;saveLog();
   if(lr.routes){routes=lr.routes;S('routes',routes)}
   if(lr.duty&&lr.duty.pos&&lr.duty.crew&&lr.duty.crew.length){duty=lr.duty;S('duty2',duty);fillDuty()}
-  if(lr.rwver&&lr.rwver!==rwver){   // 서버의 활주로 목록이 갱신됐으면 새로 받아 저장
-   try{status('활주로 목록 갱신 중…');const r=await call('runways',{sheet:book},30000);
-    if(r.rw&&Object.keys(r.rw).length>100){rwy=r.rw;rwver=lr.rwver;S('rw2',rwy);S('rwver',rwver);rwSync()}}catch(e){}
-  }
+  status('공항 목록 확인 중…');await loadAirports();
   if(lr.types&&lr.types.main&&lr.types.main.length){types=lr.types;S('types2',types);renderAppr()}
   last=new Date().toLocaleString('ko-KR',{hour12:false});S('last',last);render();{const m=[];
    if(skip)m.push(skip+'건은 시트에서 찾지 못하거나 내용이 달라 반영하지 않았습니다');
@@ -426,10 +423,19 @@ Object.keys(RW).forEach(k=>$('#s_'+k).addEventListener('pointerdown',()=>rwOne(k
  if(s.value=='__x'){s.dataset.x='1';inp.classList.remove('hide');inp.focus()}
  else{s.dataset.x='0';inp.value=s.value;inp.classList.add('hide')}
 });
-// 활주로 목록: 서버에서 받아 저장해 둔 것이 있으면 그것을 쓰고, 없으면 앱에 들어 있는 runways.json 사용
-{const rw2=L('rw2',null);
- if(rw2&&Object.keys(rw2).length>100){rwy=rw2;rwSync()}
- else fetch('runways.json').then(r=>r.json()).then(j=>{rwy=j;rwSync()}).catch(()=>{});}
+// 공항 목록: GitHub Pages의 airports.json  {updated, a:[[IATA, ICAO, 영문 이름, "활주로,활주로"], …]}
+// Sync를 누를 때 갱신 날짜를 확인해 달라졌을 때만 새로 저장. 활주로는 IATA·ICAO 둘 다로 찾을 수 있게 만듦
+function buildRw(rows){const m={};rows.forEach(r=>{if(r[3]){const l=r[3].split(',');m[r[1]]=l;m[r[0]]=l}});return m}
+async function loadAirports(){
+ try{
+  const r=await fetch('airports.json',{cache:'no-cache'});if(!r.ok)return;
+  const j=await r.json();
+  if(!j.a||j.a.length<1000||j.updated===aptver)return;
+  apts=j.a;aptver=j.updated;S('apts',apts);S('aptver',aptver);rwy=buildRw(apts);rwSync();
+ }catch(e){}
+}
+['rw2','rwver'].forEach(k=>localStorage.removeItem(k));   // 예전 방식(서버 활주로 목록) 저장값 정리
+if(apts.length>1000){rwy=buildRw(apts);rwSync()}else loadAirports();   // 처음 한 번만 자동으로 받음
 // 제목을 누르면 로그북(시트) 선택
 $('#btitle').onclick=()=>{
  const m=$('#bookMenu');
@@ -464,7 +470,7 @@ $('#bcs').onclick=()=>{
  Object.keys(DEF).forEach(k=>cfg[k]=+$('#c_'+k).value||DEF[k]);
  S('cfg',cfg);show('vlist');
  // 처음 설정하거나 URL/토큰을 바꿨거나 활주로 목록이 아직 없으면, 저장 직후 자동으로 동기화 (기록 + 공항/활주로 정보를 받아 옴)
- if(cfg.url&&cfg.token&&(cfg.url!==old.url||cfg.token!==old.token||!L('rw2',null)))sync();
+ if(cfg.url&&cfg.token&&(cfg.url!==old.url||cfg.token!==old.token||!apts.length))sync();
 };
 // 검색: 필터 버튼으로 검색창 열기/닫기. 편명·출발·도착·DIV·REG에 검색어가 포함된 비행을 전체 기간에서 표시
 function doSearch(){Q=$('#q').value.trim();exitSel();render();$('#q').blur()}
