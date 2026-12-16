@@ -30,7 +30,7 @@ function picMin(block,d,c){
 const picOf=r=>picMin(r.block,r.duty,r.cmp);
 function fillDuty(){
  const c=$('#f_cmp').value;
- $('#f_cmp').innerHTML='<option value=""></option>'+duty.crew.map(x=>`<option>${esc(x.n)}</option>`).join('');
+ $('#f_cmp').innerHTML='<option value="">선택</option>'+duty.crew.map(x=>`<option>${esc(x.n)}</option>`).join('');
  $('#f_cmp').value=c;
  renderDuty();
 }
