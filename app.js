@@ -1,7 +1,13 @@
 const $=s=>document.querySelector(s);
 const L=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},S=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 const DEF={vro:10,vto:100,vair:200,vld:150,vri:10,hold:7};
-let sver=L('sver','');   // 서버 본 코드 버전. Sync 때 서버가 알려 주며(Code.js의 CODE_VERSION) 화면 맨 아래에 표시
+// 앱 버전. 저장소의 version.txt 숫자를 올리면 GitHub Actions가 이 줄을 자동으로 고침 (이 줄 형식은 그대로 둘 것)
+const APP_VERSION='1.2.0';
+let sver=L('sver','');   // 서버 본 코드 버전. Sync 때 서버가 알려 줌(Code.js의 CODE_VERSION)
+// 버전 비교: a가 크면 1, 같으면 0, 작으면 -1 (점으로 나눠 숫자로 비교하므로 1.10.0 > 1.9.0)
+const cmpVer=(a,b)=>{const x=String(a||'').split('.').map(Number),y=String(b||'').split('.').map(Number);
+ for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0?1:-1}return 0};
+const verText=()=>'App '+APP_VERSION+(sver?' · Server '+sver:'')+(sver&&cmpVer(sver,APP_VERSION)>0?' (업데이트 대기)':'');
 let cfg={...DEF,...L('cfg',{url:'',token:''})},books=L('books',['LOG']),book=L('book','LOG'),logs=L('logs',null)||{[L('book','LOG')]:L('log',[])},log,pend=L('pend',[]),last=L('last',''),theme=L('theme','dark'),cur={},busy=false;
 log=logs[book]||[];
 const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
@@ -266,18 +272,29 @@ async function call(action,body,ms){
  const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
  try{
   const q=action=='ping'||action=='list'||action=='runways';
-  const r=q?await fetch(`${cfg.url}?token=${encodeURIComponent(cfg.token)}&action=${action}&sheet=${encodeURIComponent((body&&body.sheet)||'')}`,{signal:c.signal})
+  const r=q?await fetch(`${cfg.url}?token=${encodeURIComponent(cfg.token)}&action=${action}&app=${encodeURIComponent(APP_VERSION)}&sheet=${encodeURIComponent((body&&body.sheet)||'')}`,{signal:c.signal})
           :await fetch(cfg.url,{method:'POST',signal:c.signal,body:JSON.stringify({token:cfg.token,action,...body})});
   let j;try{j=await r.json()}catch{throw Object.assign(new Error('서버 응답이 올바르지 않음 (웹앱 URL이 /exec 인지, 배포 액세스가 "모든 사용자"인지 확인)'),{server:1})}
   if(!j.ok)throw Object.assign(new Error('서버: '+j.error),{server:1});return j;
  }finally{clearTimeout(t)}
+}
+// ---- 버전 업데이트 ----
+// 서버 버전이 앱보다 높을 때만 업데이트. 같거나 낮으면(서버 반영이 늦는 경우) 아무것도 안 함
+// 같은 서버 버전으로는 한 번만 시도 (새로 불러온 뒤에도 앱이 옛 버전이면 반복하지 않음)
+const needUpdate=()=>!!sver&&cmpVer(sver,APP_VERSION)>0&&L('updTried','')!==sver;
+const onList=()=>$('#vform').classList.contains('hide')&&$('#vcfg').classList.contains('hide');
+async function reloadApp(){
+ if(!onList())return status('새 버전 '+sver+'이 있습니다 — 입력을 마치고 목록 화면에서 Sync하면 업데이트됩니다');
+ S('updTried',sver);
+ try{const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)await r.update()}catch{}
+ location.reload();
 }
 async function sync(){
  if(busy)return;if(!cfg.url||!cfg.token)return openCfg();
  busy=true;$('#bsync').disabled=true;
  try{
   status('통신 확인 중…');
-  try{const pj=await call('ping',{},15000);if(pj.ver){sver=String(pj.ver);S('sver',sver);$('#ver').textContent=sver}}catch(e){throw new Error(e.server?e.message:'통신 실패: '+(e.name=='AbortError'?'시간 초과(15초)':e.message)+' — 웹앱 URL과 배포 설정을 확인하세요')}
+  try{const pj=await call('ping',{},15000);if(pj.ver){sver=String(pj.ver);S('sver',sver);$('#ver').textContent=verText()}}catch(e){throw new Error(e.server?e.message:'통신 실패: '+(e.name=='AbortError'?'시간 초과(15초)':e.message)+' — 웹앱 URL과 배포 설정을 확인하세요')}
   const list=[...pend];let i=0,skip=0;const conf=[];
   for(const p of list){
    status(`전송 중 ${++i}/${list.length} (항공 데이터 조회 포함)`);
@@ -304,7 +321,12 @@ async function sync(){
   last=new Date().toLocaleString('ko-KR',{hour12:false});S('last',last);render();{const m=[];
    if(skip)m.push(skip+'건은 시트에서 찾지 못하거나 내용이 달라 반영하지 않았습니다');
    if(conf.length)m.push(conf.length+'건은 다른 기기에서 먼저 수정되어 반영하지 않았습니다 ('+conf.join(', ')+')');
-   if(m.length)status('⚠ '+m.join(' / '))}
+   if(m.length)status('⚠ '+m.join(' / '));
+   // 전송·불러오기가 모두 끝난 뒤에 업데이트 (대기열은 이미 비었거나 폰에 저장돼 있음)
+   if(needUpdate()){
+    if(onList()){status((m.length?'⚠ '+m.join(' / ')+' / ':'')+'새 버전 '+sver+'이 있어 업데이트합니다…');setTimeout(reloadApp,m.length?4000:1200)}
+    else status('새 버전 '+sver+'이 있습니다 — 입력을 마치고 목록 화면에서 Sync하면 업데이트됩니다');
+   }}
  }catch(e){status('⚠ '+e.message)}
  finally{busy=false;$('#bsync').disabled=false}
 }
@@ -465,11 +487,18 @@ $('#btheme').onclick=()=>{theme=theme=='dark'?'light':'dark';S('theme',theme);ap
 $('#bsync').onclick=sync;$('#bnew').onclick=()=>openForm();$('#bcancel').onclick=()=>show('vlist');
 $('#bsave').onclick=()=>save(false);$('#brefill').onclick=()=>save(true);
 $('#bcfg').onclick=openCfg;$('#bcb').onclick=()=>show('vlist');
-$('#bcs').onclick=()=>{
- const old=cfg;
- cfg={url:$('#c_url').value.trim(),token:$('#c_tok').value.trim()};
- Object.keys(DEF).forEach(k=>cfg[k]=+$('#c_'+k).value||DEF[k]);
- S('cfg',cfg);show('vlist');
+$('#bcs').onclick=async()=>{
+ const old=cfg,n={url:$('#c_url').value.trim(),token:$('#c_tok').value.trim()};
+ Object.keys(DEF).forEach(k=>n[k]=+$('#c_'+k).value||DEF[k]);
+ if(n.token&&n.token!==old.token&&n.token.length<20)return alert('토큰은 20자 이상이어야 합니다');
+ // 같은 서버에서 토큰만 바꾼 경우: 지금(옛) 토큰으로 확인받고 서버가 시트(ADMIN 탭)에 새 토큰을 기록. 옛 토큰이 틀렸던 경우(토큰 불일치)에는 입력한 토큰을 그냥 사용
+ if(old.url&&old.token&&n.token&&n.url===old.url&&n.token!==old.token){
+  const b=$('#bcs');b.disabled=true;
+  try{await call('settoken',{token:old.token,newtoken:n.token},20000)}
+  catch(e){if(!(e.server&&/토큰 불일치/.test(e.message))){b.disabled=false;return alert('토큰을 바꾸지 못했습니다: '+e.message)}}
+  b.disabled=false;
+ }
+ cfg=n;S('cfg',cfg);show('vlist');
  // 처음 설정하거나 URL/토큰을 바꿨거나 활주로 목록이 아직 없으면, 저장 직후 자동으로 동기화 (기록 + 공항/활주로 정보를 받아 옴)
  if(cfg.url&&cfg.token&&(cfg.url!==old.url||cfg.token!==old.token||!apts.length))sync();
 };
@@ -490,4 +519,4 @@ $('#bdel').onclick=async()=>{
 };
 addEventListener('online',()=>status('신호 감지됨 — 연결이 안정되면 동기화를 누르세요'));
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
-$('#ver').textContent=sver;applyTheme();renderAppr();fillDuty();render();if(!cfg.url)openCfg();
+$('#ver').textContent=verText();applyTheme();renderAppr();fillDuty();render();if(!cfg.url)openCfg();

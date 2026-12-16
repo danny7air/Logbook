@@ -1,7 +1,8 @@
 // ===== 공유 본 코드 (GitHub에서 받아 실행) =====
 // 토큰·API 키 같은 개인 설정은 사용자별 연결 코드의 CFG에 있고, 이 코드는 그 값만 받아 씀 (이 파일에는 비밀을 넣지 말 것)
-const CODE_VERSION = '1.0.0';
-const TOKEN        = CFG.TOKEN;
+// 버전: 저장소의 version.txt 숫자를 올리면 GitHub Actions가 이 줄을 자동으로 고침 (이 줄 형식은 그대로 둘 것)
+const CODE_VERSION = '1.2.0';
+const LEGACY_TOKEN = CFG.TOKEN ? String(CFG.TOKEN) : '';   // (예전 방식) 연결 코드에 TOKEN이 있으면 처음 한 번 그 값으로 등록. 지금은 ADMIN 시트에 저장
 const API_KEY      = CFG.API_KEY || '';
 const SHEET        = CFG.SHEET || 'LOG';            // 기본 시트 탭 이름
 const AIRPORTS_URL = CFG.AIRPORTS_URL || '';        // GitHub Pages의 airports.json 주소
@@ -17,12 +18,15 @@ function doPost(e){ const b = JSON.parse(e.postData.contents); return run(b, b);
 
 function run(p){
   try{
-    if(p.token !== TOKEN) return out({ok:false,error:'토큰 불일치'});
-    if(p.action==='ping') return out({ok:true,ver:CODE_VERSION});
+    const au = auth(p.token);
+    if(au==='bad') return out({ok:false,error:'토큰 불일치'});
+    if(au==='short') return out({ok:false,error:'토큰은 20자 이상이어야 합니다 (처음 Sync할 때 입력한 토큰이 시트에 등록됩니다)'});
+    if(p.action==='ping'){ recordVer_(p.app); return out({ok:true,ver:CODE_VERSION}); }
     // 여러 기기가 동시에 동기화해도 한 번에 하나씩만 처리
     const lock = LockService.getScriptLock();
     lock.waitLock(30000);
     try{
+      if(p.action==='settoken') return out(setToken(p.newtoken));   // 토큰 변경 (현재 토큰으로 인증된 뒤에만 여기에 옴)
       const sh = getSheet(p.sheet);
       if(p.action==='list') return out({ok:true,rows:list(sh),types:types(),duty:duties(),routes:routes(),books:logSheets(),book:sh.getName()});
       if(p.action==='add')    return out({ok:true,row:add(sh,p.entry)});
@@ -43,6 +47,73 @@ function run(p){
       return out({ok:false,error:'알 수 없는 action'});
     } finally { lock.releaseLock(); }
   }catch(err){ return out({ok:false,error:String(err)}); }
+}
+// ===== 토큰: ADMIN 시트에서 A열이 'TOKEN'인 행의 B열 (일반 텍스트 칸) =====
+// 처음에는 비어 있고, 앱이 처음 Sync할 때 보낸 토큰(20자 이상)이 그대로 여기에 등록됨. 그 뒤로는 이 값과 같은 토큰만 통과.
+// 토큰을 바꾸려면 앱 Setting에서 새 토큰을 입력하고 Save (현재 토큰으로 확인한 뒤 시트에 기록). 칸을 비우면 처음 상태로 돌아가 다음 Sync 때 다시 등록됨.
+// 이 시트를 다른 사람과 공유하면 토큰이 보이므로 공유하지 말 것.
+// ADMIN 시트에서 A열이 name인 행 찾기 (create면 없을 때 맨 아래에 만듦, B열은 일반 텍스트)
+function adminRow_(name,create){
+  const ss = SpreadsheetApp.getActive();
+  let a = ss.getSheetByName('ADMIN');
+  if(!a){ if(!create) return null; a = ss.insertSheet('ADMIN'); }
+  if(create && a.getLastRow()===0) a.getRange(1,1,1,2).setValues([['LOG시트',SHEET]]);
+  const n = a.getLastRow();
+  const v = n ? a.getRange(1,1,n,1).getValues() : [];
+  for(let i=0;i<v.length;i++) if(String(v[i][0]).replace(/\s/g,'').toUpperCase()===name) return {sh:a,row:i+1};
+  if(!create) return null;
+  const r = n+1;
+  a.getRange(r,1).setValue(name);
+  a.getRange(r,2).setNumberFormat('@');
+  return {sh:a,row:r};
+}
+const tokenRow_ = create => adminRow_('TOKEN',create);
+// Sync 시작(ping) 때 ADMIN 시트에 CODE_VERSION(서버)과 APP_VERSION(마지막으로 Sync한 기기의 앱) 기록
+// 두 값이 다르면 한쪽이 아직 최신이 아니라는 뜻. 값이 바뀔 때만 씀. 기록에 실패해도 Sync는 계속됨
+function recordVer_(app){
+  const lock = LockService.getScriptLock();
+  if(!lock.tryLock(5000)) return;
+  try{
+    const set = (k,v)=>{
+      if(!v) return;
+      const t = adminRow_(k,true), c = t.sh.getRange(t.row,2);
+      if(String(c.getValue()).trim()!==v){ c.setNumberFormat('@'); c.setValue(v); }
+    };
+    set('CODE_VERSION', CODE_VERSION);
+    app = String(app||'').trim();
+    if(/^\d+(\.\d+)*$/.test(app)) set('APP_VERSION', app);
+  }catch(err){}
+  finally{ lock.releaseLock(); }
+}
+function readToken(){
+  const t = tokenRow_(false);
+  return t ? String(t.sh.getRange(t.row,2).getValue()).trim() : '';
+}
+function writeToken(tok){
+  const t = tokenRow_(true), c = t.sh.getRange(t.row,2);
+  c.setNumberFormat('@'); c.setValue(tok);
+}
+// 'ok' | 'bad' | 'short'
+function auth(tok){
+  tok = String(tok||'').trim();
+  const saved = readToken();
+  if(saved) return tok===saved ? 'ok' : 'bad';
+  if(!tok) return 'bad';
+  if(LEGACY_TOKEN ? tok!==LEGACY_TOKEN : tok.length<20) return LEGACY_TOKEN ? 'bad' : 'short';
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try{
+    const again = readToken();
+    if(again) return tok===again ? 'ok' : 'bad';
+    writeToken(tok);
+    return 'ok';
+  } finally { lock.releaseLock(); }
+}
+function setToken(n){
+  n = String(n||'').trim();
+  if(n.length<20) return {ok:false,error:'토큰은 20자 이상이어야 합니다'};
+  writeToken(n);
+  return {ok:true};
 }
 // ADMIN 시트에서 A열이 'LOG시트'인 행의 B열~ 에 적힌 시트 이름들(쉼표로 구분 가능)
 function logSheets(){
@@ -328,6 +399,7 @@ function setup(){
   }
   const ad = mk('ADMIN');
   if(ad.getLastRow()===0){ ad.getRange(1,1,1,2).setValues([['LOG시트',SHEET]]); made.push('ADMIN'); }
+  tokenRow_(true);                                                                 // ADMIN 시트에 TOKEN 칸 만들기 (앱이 처음 Sync할 때 토큰이 여기에 기록됨)
   const d = mk('DATA');
   if(d.getLastRow()===0){
     d.getRange(1,1,1,3).setValues([['CALLSIGN','DEP','ARR']]);                   // A~C: 편명 → 출발/도착 (자동으로 쌓임)
