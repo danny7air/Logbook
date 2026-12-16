@@ -1,7 +1,7 @@
 // ===== 공유 본 코드 (GitHub에서 받아 실행) =====
 // 토큰·API 키 같은 개인 설정은 사용자별 연결 코드의 CFG에 있고, 이 코드는 그 값만 받아 씀 (이 파일에는 비밀을 넣지 말 것)
 // 버전: 저장소의 version.txt 숫자를 올리면 GitHub Actions가 이 줄을 자동으로 고침 (이 줄 형식은 그대로 둘 것)
-const CODE_VERSION = '1.0.5';
+const CODE_VERSION = '1.0.6';
 const LEGACY_TOKEN = CFG.TOKEN ? String(CFG.TOKEN) : '';   // (예전 방식) 연결 코드에 TOKEN이 있으면 처음 한 번 그 값으로 등록. 지금은 ADMIN 시트에 저장
 const API_KEY      = CFG.API_KEY || '';
 const SHEET        = CFG.SHEET || 'LOG';            // 기본 시트 탭 이름
@@ -317,26 +317,10 @@ function del(sh,rows){
 }
 
 // ===== ICAO(4글자) → IATA(3글자) =====
-// AIRPORT 시트(A=Airport 이름, B=3 letter, C=4 letter)를 먼저 보고, 없으면 OurAirports 공개 데이터에서 찾아 그 시트에 한 줄 추가
-// (직접 추가/수정도 가능)
-function airportMap(){
-  const ss = SpreadsheetApp.getActive();
-  let sh = ss.getSheetByName('AIRPORT');
-  if(!sh){ sh = ss.insertSheet('AIRPORT'); sh.getRange(1,1,1,3).setValues([['Airport','3 letter','4 letter']]); }
-  const m = {}, n = sh.getLastRow();
-  if(n>1) sh.getRange(2,1,n-1,3).getValues().forEach(r=>{
-    const i=String(r[1]).trim().toUpperCase(), c=String(r[2]).trim().toUpperCase();
-    if(c&&i) m[c]=i;
-  });
-  return {sh:sh, m:m};
-}
-function iataOf(code,ap){
+// GitHub의 airports.json에서 찾음 (시트는 만들지 않음). IATA가 없는 공항은 4글자 그대로
+function iataOf(code){
   const c = String(code).trim().toUpperCase();
-  if(ap.m[c]!==undefined) return ap.m[c] || c;
-  const f = remoteAirport(c);
-  ap.m[c] = f.iata;
-  if(f.iata) ap.sh.appendRow([f.name, f.iata, c]);
-  return f.iata || c;     // IATA가 없는 공항은 4글자 그대로
+  return remoteAirport(c).iata || c;
 }
 // GitHub의 airports.json(공항 한 줄: [IATA, ICAO, 영문 이름, 활주로])에서 ICAO로 찾음. 한 번 받으면 이번 실행 동안 재사용
 let _apj = null;
@@ -362,10 +346,7 @@ function shift(t,m){
 function fill(e,useApi){
   // 공항 코드 4글자(ICAO)는 3글자(IATA)로 바꿔 저장 (DIV에 여러 개면 각각 변환)
   const AP=/\b[A-Za-z]{4}\b/g, KEYS=['dep','arr','div'];
-  if(KEYS.some(k=>e[k] && AP.test(String(e[k])))){
-    const ap=airportMap();
-    KEYS.forEach(k=>{ if(e[k]) e[k]=String(e[k]).replace(AP,m=>iataOf(m,ap)); });
-  }
+  KEYS.forEach(k=>{ if(e[k]) e[k]=String(e[k]).replace(AP,m=>iataOf(m)); });
   const a = useApi ? (lookup(e.flt,e.date)||{}) : {};
   Object.keys(a).forEach(k=>{ if(!e[k]) e[k]=a[k]; });
   if(!e.ro && e.to) e.ro = shift(e.to,-10);   // 임시: T/O -10분
@@ -413,7 +394,6 @@ function setup(){
     d.getRange(1,11,2,1).setValues([['CAP'],['F/O']]);                             // K: 직책 (L: 승무 구성, M: PIC 비율은 직접 입력)
     made.push('DATA');
   }
-  airportMap();                                                                    // AIRPORT 시트 (ICAO→IATA 기록용)
   SpreadsheetApp.flush();
   return made.length ? '만든 시트: '+made.join(', ') : '이미 준비되어 있습니다';
 }

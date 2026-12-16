@@ -2,7 +2,7 @@ const $=s=>document.querySelector(s);
 const L=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},S=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 const DEF={vro:10,vto:100,vair:200,vld:150,vri:10,hold:7};
 // 앱 버전. 저장소의 version.txt 숫자를 올리면 GitHub Actions가 이 줄을 자동으로 고침 (이 줄 형식은 그대로 둘 것)
-const APP_VERSION='1.0.5';
+const APP_VERSION='1.0.6';
 let sver=L('sver','');   // 서버 본 코드 버전. Sync 때 서버가 알려 줌(Code.js의 CODE_VERSION)
 // 버전 비교: a가 크면 1, 같으면 0, 작으면 -1 (점으로 나눠 숫자로 비교하므로 1.10.0 > 1.9.0)
 const cmpVer=(a,b)=>{const x=String(a||'').split('.').map(Number),y=String(b||'').split('.').map(Number);
