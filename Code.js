@@ -1,7 +1,7 @@
 // ===== 공유 본 코드 (GitHub에서 받아 실행) =====
 // 토큰·API 키 같은 개인 설정은 사용자별 연결 코드의 CFG에 있고, 이 코드는 그 값만 받아 씀 (이 파일에는 비밀을 넣지 말 것)
 // 버전: 저장소의 version.txt 숫자를 올리면 GitHub Actions가 이 줄을 자동으로 고침 (이 줄 형식은 그대로 둘 것)
-const CODE_VERSION = '1.0.2';
+const CODE_VERSION = '1.0.3';
 const LEGACY_TOKEN = CFG.TOKEN ? String(CFG.TOKEN) : '';   // (예전 방식) 연결 코드에 TOKEN이 있으면 처음 한 번 그 값으로 등록. 지금은 ADMIN 시트에 저장
 const API_KEY      = CFG.API_KEY || '';
 const SHEET        = CFG.SHEET || 'LOG';            // 기본 시트 탭 이름
