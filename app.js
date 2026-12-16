@@ -7,7 +7,7 @@ let sver=L('sver','');   // 서버 본 코드 버전. Sync 때 서버가 알려 
 // 버전 비교: a가 크면 1, 같으면 0, 작으면 -1 (점으로 나눠 숫자로 비교하므로 1.10.0 > 1.9.0)
 const cmpVer=(a,b)=>{const x=String(a||'').split('.').map(Number),y=String(b||'').split('.').map(Number);
  for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0);if(d)return d>0?1:-1}return 0};
-const verText=()=>'App '+APP_VERSION+(sver?' · Server '+sver:'')+(sver&&cmpVer(sver,APP_VERSION)>0?' (업데이트 대기)':'');
+const verText=()=>APP_VERSION;
 let cfg={...DEF,...L('cfg',{url:'',token:''})},books=L('books',['LOG']),book=L('book','LOG'),logs=L('logs',null)||{[L('book','LOG')]:L('log',[])},log,pend=L('pend',[]),last=L('last',''),theme=L('theme','dark'),cur={},busy=false;
 log=logs[book]||[];
 const today=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
