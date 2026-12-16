@@ -1,0 +1,26 @@
+# version.txt를 올리면 app.js / Code.js / sw.js 의 버전 숫자를 맞춰서 자동 커밋
+name: Stamp version
+on:
+  push:
+    branches: [main]
+    paths: [version.txt]
+  workflow_dispatch:        # Actions 탭에서 수동 실행도 가능
+permissions:
+  contents: write
+concurrency:
+  group: stamp-version
+  cancel-in-progress: false
+jobs:
+  stamp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 버전 적어 넣기
+        run: node scripts/stamp-version.cjs
+      - name: 커밋
+        run: |
+          if git diff --quiet; then echo "바꿀 것 없음"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git commit -am "version $(tr -d '[:space:]' < version.txt)"
+          git push
