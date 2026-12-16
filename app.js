@@ -2,7 +2,7 @@ const $=s=>document.querySelector(s);
 const L=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},S=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 const DEF={vro:10,vto:100,vair:200,vld:150,vri:10,hold:7};
 // 앱 버전. 저장소의 version.txt 숫자를 올리면 GitHub Actions가 이 줄을 자동으로 고침 (이 줄 형식은 그대로 둘 것)
-const APP_VERSION='1.0.4';
+const APP_VERSION='1.0.5';
 let sver=L('sver','');   // 서버 본 코드 버전. Sync 때 서버가 알려 줌(Code.js의 CODE_VERSION)
 // 버전 비교: a가 크면 1, 같으면 0, 작으면 -1 (점으로 나눠 숫자로 비교하므로 1.10.0 > 1.9.0)
 const cmpVer=(a,b)=>{const x=String(a||'').split('.').map(Number),y=String(b||'').split('.').map(Number);
@@ -93,6 +93,20 @@ function addApprType(){
 }
 $('#apprNewAdd').onclick=addApprType;
 $('#apprNewIn').addEventListener('keydown',e=>{if(e.key=='Enter'){e.preventDefault();addApprType()}});
+// ---- 폰 연결 링크/QR: 앱주소#u=웹앱주소&t=토큰 → 설정 자동 입력 ----
+function parseSetup(s){
+ s=String(s||'');const i=s.indexOf('#');if(i<0)return null;
+ const q=new URLSearchParams(s.slice(i+1)),u=(q.get('u')||'').trim(),t=(q.get('t')||'').trim();
+ return u&&t&&/^https:\/\/script\.google\.com\//.test(u)?{url:u,token:t}:null;
+}
+function applySetup(){
+ const p=parseSetup(location.hash);if(!p)return false;
+ history.replaceState(null,'',location.pathname+location.search);   // 주소창에서 토큰 지우기
+ if(cfg.url&&cfg.url!==p.url&&!confirm('다른 로그북으로 연결을 바꿉니다. 계속할까요?'))return false;
+ cfg={...cfg,...p};S('cfg',cfg);show('vlist');status('연결되었습니다 — 동기화합니다');sync();
+ return true;
+}
+addEventListener('hashchange',applySetup);
 function applyTheme(){
  document.documentElement.dataset.theme=theme;
  $('#btheme').textContent=theme=='dark'?'☀':'☾';
@@ -281,6 +295,7 @@ async function call(action,body,ms){
 // ---- 버전 업데이트 ----
 // 서버 버전이 앱보다 높을 때만 업데이트. 같거나 낮으면(서버 반영이 늦는 경우) 아무것도 안 함
 // 같은 서버 버전으로는 한 번만 시도 (새로 불러온 뒤에도 앱이 옛 버전이면 반복하지 않음)
+// 같은 서버 버전으로는 10분에 한 번까지만 다시 시도 (GitHub 반영이 늦은 경우 대비)
 const needUpdate=()=>{if(!sver||cmpVer(sver,APP_VERSION)<=0)return false;const t=L('updTried',null);return !(t&&t.v===sver&&Date.now()-t.at<6e5)};
 const onList=()=>$('#vform').classList.contains('hide')&&$('#vcfg').classList.contains('hide');
 async function reloadApp(){
@@ -488,6 +503,7 @@ $('#bsync').onclick=sync;$('#bnew').onclick=()=>openForm();$('#bcancel').onclick
 $('#bsave').onclick=()=>save(false);$('#brefill').onclick=()=>save(true);
 $('#bcfg').onclick=openCfg;$('#bcb').onclick=()=>show('vlist');
 $('#bcs').onclick=async()=>{
+ {const lk=parseSetup($('#c_url').value);if(lk){$('#c_url').value=lk.url;$('#c_tok').value=lk.token}}   // 연결 링크를 붙여 넣은 경우
  const old=cfg,n={url:$('#c_url').value.trim(),token:$('#c_tok').value.trim()};
  Object.keys(DEF).forEach(k=>n[k]=+$('#c_'+k).value||DEF[k]);
  if(n.token&&n.token!==old.token&&n.token.length<20)return alert('토큰은 20자 이상이어야 합니다');
@@ -519,4 +535,4 @@ $('#bdel').onclick=async()=>{
 };
 addEventListener('online',()=>status('신호 감지됨 — 연결이 안정되면 동기화를 누르세요'));
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
-$('#ver').textContent=verText();applyTheme();renderAppr();fillDuty();render();if(!cfg.url)openCfg();
+$('#ver').textContent=verText();applyTheme();renderAppr();fillDuty();render();if(!applySetup()&&!cfg.url)openCfg();
