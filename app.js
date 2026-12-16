@@ -281,11 +281,11 @@ async function call(action,body,ms){
 // ---- 버전 업데이트 ----
 // 서버 버전이 앱보다 높을 때만 업데이트. 같거나 낮으면(서버 반영이 늦는 경우) 아무것도 안 함
 // 같은 서버 버전으로는 한 번만 시도 (새로 불러온 뒤에도 앱이 옛 버전이면 반복하지 않음)
-const needUpdate=()=>!!sver&&cmpVer(sver,APP_VERSION)>0&&L('updTried','')!==sver;
+const needUpdate=()=>{if(!sver||cmpVer(sver,APP_VERSION)<=0)return false;const t=L('updTried',null);return !(t&&t.v===sver&&Date.now()-t.at<6e5)};
 const onList=()=>$('#vform').classList.contains('hide')&&$('#vcfg').classList.contains('hide');
 async function reloadApp(){
  if(!onList())return status('새 버전 '+sver+'이 있습니다 — 입력을 마치고 목록 화면에서 Sync하면 업데이트됩니다');
- S('updTried',sver);
+ S('updTried',{v:sver,at:Date.now()});
  try{const r=navigator.serviceWorker&&await navigator.serviceWorker.getRegistration();if(r)await r.update()}catch{}
  location.reload();
 }
