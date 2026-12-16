@@ -1,7 +1,7 @@
 // ===== 공유 본 코드 (GitHub에서 받아 실행) =====
 // 토큰·API 키 같은 개인 설정은 사용자별 연결 코드의 CFG에 있고, 이 코드는 그 값만 받아 씀 (이 파일에는 비밀을 넣지 말 것)
 // 버전: 저장소의 version.txt 숫자를 올리면 GitHub Actions가 이 줄을 자동으로 고침 (이 줄 형식은 그대로 둘 것)
-const CODE_VERSION = '1.0.1';
+const CODE_VERSION = '1.0.2';
 const LEGACY_TOKEN = CFG.TOKEN ? String(CFG.TOKEN) : '';   // (예전 방식) 연결 코드에 TOKEN이 있으면 처음 한 번 그 값으로 등록. 지금은 ADMIN 시트에 저장
 const API_KEY      = CFG.API_KEY || '';
 const SHEET        = CFG.SHEET || 'LOG';            // 기본 시트 탭 이름
@@ -28,7 +28,11 @@ function run(p){
     try{
       if(p.action==='settoken') return out(setToken(p.newtoken));   // 토큰 변경 (현재 토큰으로 인증된 뒤에만 여기에 옴)
       const sh = getSheet(p.sheet);
-      if(p.action==='list') return out({ok:true,rows:list(sh),types:types(),duty:duties(),routes:routes(),books:logSheets(),book:sh.getName()});
+      if(p.action==='list'){
+        // list는 대기열 전송이 모두 끝난 뒤에 오므로, 여기서 기록하면 "Sync가 끝까지 성공한 시각"이 됨
+        setAdmin_('LAST_SYNC', Utilities.formatDate(new Date(),'Asia/Seoul','yyyy-MM-dd HH:mm:ss'));
+        return out({ok:true,rows:list(sh),types:types(),duty:duties(),routes:routes(),books:logSheets(),book:sh.getName()});
+      }
       if(p.action==='add')    return out({ok:true,row:add(sh,p.entry)});
       if(p.action==='update'){
         if(p.rid){                                   // ID로 찾기
@@ -70,18 +74,19 @@ function adminRow_(name,create){
 const tokenRow_ = create => adminRow_('TOKEN',create);
 // Sync 시작(ping) 때 ADMIN 시트에 CODE_VERSION(서버)과 APP_VERSION(마지막으로 Sync한 기기의 앱) 기록
 // 두 값이 다르면 한쪽이 아직 최신이 아니라는 뜻. 값이 바뀔 때만 씀. 기록에 실패해도 Sync는 계속됨
+// ADMIN 시트에서 A열이 k인 행의 B열에 v를 기록 (없으면 행을 만들고, 값이 바뀔 때만 씀)
+function setAdmin_(k,v){
+  if(!v) return;
+  const t = adminRow_(k,true), c = t.sh.getRange(t.row,2);
+  if(String(c.getValue()).trim()!==v){ c.setNumberFormat('@'); c.setValue(v); }
+}
 function recordVer_(app){
   const lock = LockService.getScriptLock();
   if(!lock.tryLock(5000)) return;
   try{
-    const set = (k,v)=>{
-      if(!v) return;
-      const t = adminRow_(k,true), c = t.sh.getRange(t.row,2);
-      if(String(c.getValue()).trim()!==v){ c.setNumberFormat('@'); c.setValue(v); }
-    };
-    set('CODE_VERSION', CODE_VERSION);
+    setAdmin_('CODE_VERSION', CODE_VERSION);
     app = String(app||'').trim();
-    if(/^\d+(\.\d+)*$/.test(app)) set('APP_VERSION', app);
+    if(/^\d+(\.\d+)*$/.test(app)) setAdmin_('APP_VERSION', app);
   }catch(err){}
   finally{ lock.releaseLock(); }
 }

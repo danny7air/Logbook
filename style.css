@@ -139,4 +139,5 @@ button.ib.on{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
 main,header{max-width:1024px;margin-left:auto;margin-right:auto}
 .pendb{display:inline-block;background:#49a498;color:#fff;font-weight:700;border-radius:6px;padding:1px 8px}
 .seg button.add{border-style:dashed;color:var(--mute)}
-select:has(> option[value=""]:checked){color:var(--mute)}
+/* Crew 칸: '선택'(빈 값)일 때 흐리게 */
+#f_cmp:has(> option[value=""]:checked){color:var(--mute)}
