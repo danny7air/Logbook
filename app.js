@@ -2,7 +2,7 @@ const $=s=>document.querySelector(s);
 const L=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},S=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 const DEF={vro:10,vto:100,vair:200,vld:150,vri:10,hold:7};
 // 앱 버전. 저장소의 version.txt 숫자를 올리면 GitHub Actions가 이 줄을 자동으로 고침 (이 줄 형식은 그대로 둘 것)
-const APP_VERSION='1.0.6';
+const APP_VERSION='1.0.7';
 let sver=L('sver','');   // 서버 본 코드 버전. Sync 때 서버가 알려 줌(Code.js의 CODE_VERSION)
 // 버전 비교: a가 크면 1, 같으면 0, 작으면 -1 (점으로 나눠 숫자로 비교하므로 1.10.0 > 1.9.0)
 const cmpVer=(a,b)=>{const x=String(a||'').split('.').map(Number),y=String(b||'').split('.').map(Number);
@@ -461,9 +461,9 @@ Object.keys(RW).forEach(k=>$('#s_'+k).addEventListener('pointerdown',()=>rwOne(k
  if(s.value=='__x'){s.dataset.x='1';inp.classList.remove('hide');inp.focus()}
  else{s.dataset.x='0';inp.value=s.value;inp.classList.add('hide')}
 });
-// 공항 목록: GitHub Pages의 airports.json  {updated, a:[[IATA, ICAO, 영문 이름, "활주로,활주로"], …]}
+// 공항 목록: GitHub Pages의 airports.json  {updated, a:[[IATA, ICAO, "활주로,활주로"], …]}  (예전 형식 [IATA, ICAO, 이름, 활주로]도 읽음)
 // Sync를 누를 때 갱신 날짜를 확인해 달라졌을 때만 새로 저장. 활주로는 IATA·ICAO 둘 다로 찾을 수 있게 만듦
-function buildRw(rows){const m={};rows.forEach(r=>{if(r[3]){const l=r[3].split(',');m[r[1]]=l;m[r[0]]=l}});return m}
+function buildRw(rows){const m={};rows.forEach(r=>{const w=r[r.length-1];if(r.length>2&&w){const l=String(w).split(',');m[r[1]]=l;if(r[0])m[r[0]]=l}});return m}
 async function loadAirports(){
  try{
   const r=await fetch('airports.json',{cache:'no-cache'});if(!r.ok)return;

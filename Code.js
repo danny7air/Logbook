@@ -1,7 +1,7 @@
 // ===== 공유 본 코드 (GitHub에서 받아 실행) =====
 // 토큰·API 키 같은 개인 설정은 사용자별 연결 코드의 CFG에 있고, 이 코드는 그 값만 받아 씀 (이 파일에는 비밀을 넣지 말 것)
 // 버전: 저장소의 version.txt 숫자를 올리면 GitHub Actions가 이 줄을 자동으로 고침 (이 줄 형식은 그대로 둘 것)
-const CODE_VERSION = '1.0.6';
+const CODE_VERSION = '1.0.7';
 const LEGACY_TOKEN = CFG.TOKEN ? String(CFG.TOKEN) : '';   // (예전 방식) 연결 코드에 TOKEN이 있으면 처음 한 번 그 값으로 등록. 지금은 ADMIN 시트에 저장
 const API_KEY      = CFG.API_KEY || '';
 const SHEET        = CFG.SHEET || 'LOG';            // 기본 시트 탭 이름
@@ -322,17 +322,17 @@ function iataOf(code){
   const c = String(code).trim().toUpperCase();
   return remoteAirport(c).iata || c;
 }
-// GitHub의 airports.json(공항 한 줄: [IATA, ICAO, 영문 이름, 활주로])에서 ICAO로 찾음. 한 번 받으면 이번 실행 동안 재사용
+// GitHub의 airports.json(공항 한 줄: [IATA, ICAO, 활주로], 예전 형식은 이름 포함 4칸)에서 ICAO로 찾음. 한 번 받으면 이번 실행 동안 재사용
 let _apj = null;
 function remoteAirport(c){
-  const none = {iata:'', name:''};
+  const none = {iata:''};
   try{
     if(_apj===null){
       const res = AIRPORTS_URL ? UrlFetchApp.fetch(AIRPORTS_URL,{muteHttpExceptions:true}) : null;
       _apj = (res && res.getResponseCode()===200) ? (JSON.parse(res.getContentText()).a || []) : [];
     }
     const r = _apj.find(x=>x[1]===c);
-    return r ? {iata:String(r[0]).trim().toUpperCase(), name:String(r[2]||'')} : none;
+    return r ? {iata:String(r[0]||'').trim().toUpperCase()} : none;
   }catch(err){}
   return none;
 }
