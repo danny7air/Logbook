@@ -59,7 +59,9 @@ input[type=time],input[type=date]{min-width:0;text-align:center}
 .g4{grid-template-columns:repeat(4,minmax(0,1fr))}
 .g>div,.g3>div,.g4>div,.gd>div{min-width:0}
 .gd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:0 8px;align-items:end}
-#bdiv{padding:0}
+#bdiv{padding:0;color:var(--acc)}
+#bdiv svg{display:block;margin:auto;transition:transform .2s}
+#bdiv[aria-expanded=true] svg{transform:rotate(180deg)}
 input,select,textarea{min-width:0;max-width:100%}
 input[type=time],input[type=date]{width:100%}
 .rw input{margin-top:6px}

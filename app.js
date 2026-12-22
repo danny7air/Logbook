@@ -271,7 +271,7 @@ function fillAc(){
 $('#f_reg').addEventListener('input',fillAc);
 $('#f_ac').addEventListener('input',e=>{e.target.dataset.auto='0'});
 // DIV, G/A 칸 열고 닫기
-function showDiv(on){$('#divBox').classList.toggle('hide',!on);$('#bdiv').textContent=on?'▴':'▾';$('#bdiv').setAttribute('aria-expanded',on)}
+function showDiv(on){$('#divBox').classList.toggle('hide',!on);$('#bdiv').setAttribute('aria-expanded',on)}
 $('#bdiv').onclick=()=>showDiv($('#divBox').classList.contains('hide'));
 function readForm(){
  const e={};TK.forEach(k=>e[k]=$('#f_'+k).value.trim());
