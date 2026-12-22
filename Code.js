@@ -1,7 +1,7 @@
 // ===== 공유 본 코드 (GitHub에서 받아 실행) =====
 // 토큰·API 키 같은 개인 설정은 사용자별 연결 코드의 CFG에 있고, 이 코드는 그 값만 받아 씀 (이 파일에는 비밀을 넣지 말 것)
 // 버전: 저장소의 version.txt 숫자를 올리면 GitHub Actions가 이 줄을 자동으로 고침 (이 줄 형식은 그대로 둘 것)
-const CODE_VERSION = '1.0.7';
+const CODE_VERSION = '1.0.8';
 const LEGACY_TOKEN = CFG.TOKEN ? String(CFG.TOKEN) : '';   // (예전 방식) 연결 코드에 TOKEN이 있으면 처음 한 번 그 값으로 등록. 지금은 ADMIN 시트에 저장
 const API_KEY      = CFG.API_KEY || '';
 const SHEET        = CFG.SHEET || 'LOG';            // 기본 시트 탭 이름
@@ -12,6 +12,41 @@ const K = ['no','flt','date','reg','dep','arr','div','ro','ri','block','to','ld'
            'night','inst','rwy','appr','ga','pfto','pfld','ma','duty','cmp','pic','remark','id'];
 // 열 순서: S=pfto, T=pfld, U=ma, V=Duty, W=Crew(cmp), X=PIC, Y=Remark, Z=ID(비행마다 고유 ID)
 const TEXT_COLS = ['date','ro','ri','to','ld','pfto','pfld','pic','id'];
+// 시트의 열 구성: 열 순서가 아니라 1행 제목 이름으로 찾음 (대소문자·띄어쓰기·_ 무시)
+const ALIAS = {FLTNO:'flt',AIRCRAFT:'ac','A/C':'ac',DEPRWY:'rwy',ARRRWY:'appr',TOPF:'pfto',LDPF:'pfld',MANAUTO:'ma',CREW:'cmp'};
+K.forEach(k=>ALIAS[k.toUpperCase()]=k);
+let _cols = {};
+function cols(sh){
+  const name = sh.getName();
+  if(_cols[name]) return _cols[name];
+  const c = sh.getRange(1,1,1,Math.max(sh.getLastColumn(),1)).getDisplayValues()[0]
+              .map(h=>ALIAS[String(h).toUpperCase().replace(/[\s_]/g,'')]||'');
+  // 필요한 제목이 없으면 엉뚱한 칸에 쓰지 않도록 중단 (AIRCRAFT는 없어도 됨)
+  const miss = K.filter(k=>!c.includes(k));
+  if(miss.length) throw new Error(name+' 시트 1행에서 제목을 찾지 못함: '+miss.join(', '));
+  return _cols[name] = c;
+}
+// DATA 시트 P열 = REG, Q열 = 기종 (1행부터)
+const regKey = s => String(s||'').toUpperCase().replace(/\s/g,'');
+function fleet(){
+  const d = SpreadsheetApp.getActive().getSheetByName('DATA'), o = {};
+  if(!d || d.getLastRow()<1) return o;
+  d.getRange(1,16,d.getLastRow(),2).getDisplayValues().forEach(r=>{ const k=regKey(r[0]); if(k) o[k]=String(r[1]).trim(); });
+  return o;
+}
+// 목록에 없는 REG는 맨 아래에 추가. REG만 있고 기종이 비어 있으면 채움. 이미 있는 기종은 덮어쓰지 않음
+function saveFleet(e){
+  const d = SpreadsheetApp.getActive().getSheetByName('DATA'), reg = regKey(e.reg);
+  if(!d || !reg || !e.ac) return;
+  const v = d.getRange(1,16,Math.max(d.getLastRow(),1),2).getDisplayValues();
+  let last = 0;
+  for(let i=0;i<v.length;i++){
+    const k = regKey(v[i][0]);
+    if(k===reg){ if(!String(v[i][1]).trim()) d.getRange(i+1,17).setValue(e.ac); return; }
+    if(k) last = i+1;
+  }
+  d.getRange(last+1,16,1,2).setValues([[reg,e.ac]]);
+}
 
 function doGet(e){ return run(e.parameter, e.parameter); }
 function doPost(e){ const b = JSON.parse(e.postData.contents); return run(b, b); }
@@ -31,14 +66,14 @@ function run(p){
       if(p.action==='list'){
         // list는 대기열 전송이 모두 끝난 뒤에 오므로, 여기서 기록하면 "Sync가 끝까지 성공한 시각"이 됨
         setAdmin_('LAST_SYNC', Utilities.formatDate(new Date(),'Asia/Seoul','yyyy-MM-dd HH:mm:ss'));
-        return out({ok:true,rows:list(sh),types:types(),duty:duties(),routes:routes(),books:logSheets(),book:sh.getName()});
+        return out({ok:true,rows:list(sh),types:types(),duty:duties(),routes:routes(),fleet:fleet(),books:logSheets(),book:sh.getName()});
       }
       if(p.action==='add')    return out({ok:true,row:add(sh,p.entry)});
       if(p.action==='update'){
         if(p.rid){                                   // ID로 찾기
           const r = findRow(sh,p.rid);
           if(!r) return out({ok:true,missing:true}); // 시트에 없음 (다른 기기에서 삭제됨)
-          const cur = sh.getRange(r,K.indexOf('id')+1).getValue(), cv = verOf(cur);
+          const cur = sh.getRange(r,cols(sh).indexOf('id')+1).getValue(), cv = verOf(cur);
           // 기기가 수정을 시작한 번호(bv)와 시트의 현재 번호가 다르면, 그 사이 다른 기기에서 먼저 수정된 것 → 반영하지 않음
           if(p.bv && +p.bv!==cv) return out({ok:true,conflict:true,ver:cv});
           p.entry.id = baseId(p.rid)+'_'+pad2(cv+1);
@@ -143,13 +178,13 @@ function getSheet(name){
 const out = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
 
 function rowObj(sh,r){
-  const v = sh.getRange(r,1,1,K.length).getDisplayValues()[0], o={row:r};
-  K.forEach((k,i)=>o[k]=v[i]); return o;
+  const C = cols(sh), v = sh.getRange(r,1,1,C.length).getDisplayValues()[0], o={row:r};
+  C.forEach((k,i)=>o[k]=v[i]); return o;
 }
 function list(sh){
   const n = sh.getLastRow()-1; if(n<1) return [];
-  const v = sh.getRange(2,1,n,K.length).getDisplayValues();
-  const ii = K.indexOf('id'), fi = K.indexOf('flt'), di = K.indexOf('date');
+  const C = cols(sh), v = sh.getRange(2,1,n,C.length).getDisplayValues();
+  const ii = C.indexOf('id'), fi = C.indexOf('flt'), di = C.indexOf('date');
   // ID가 없는 기존 행에는 ID를 새로 달아 줌
   let miss = 0;
   const used = {}; v.forEach(x=>{ if(x[ii]) used[baseId(x[ii])]=1; });
@@ -159,7 +194,7 @@ function list(sh){
     return [''];
   });
   if(miss){ const c=sh.getRange(2,ii+1,n,1); c.setNumberFormat('@'); c.setValues(ids); }
-  return v.map((x,i)=>{const o={row:i+2}; K.forEach((k,j)=>o[k]=x[j]); return o;})
+  return v.map((x,i)=>{const o={row:i+2}; C.forEach((k,j)=>o[k]=x[j]); return o;})
           .filter(o=>o.flt||o.date);
 }
 // ----- ID: "무작위12자리_번호" (예: k3f9a2x7q1b4_01). 수정할 때마다 번호가 하나씩 올라감 -----
@@ -177,7 +212,7 @@ function newId(used){
 // ID로 행 찾기 (번호는 무시하고 앞의 ID 부분만 비교, 없으면 0)
 function findRow(sh,id){
   const n = sh.getLastRow()-1, b = baseId(id); if(n<1||!b) return 0;
-  const v = sh.getRange(2,K.indexOf('id')+1,n,1).getValues();
+  const v = sh.getRange(2,cols(sh).indexOf('id')+1,n,1).getValues();
   for(let i=0;i<n;i++) if(baseId(v[i][0])===b) return i+2;
   return 0;
 }
@@ -251,20 +286,23 @@ function saveRoute(e){
     if(k){ last=i+1; if(i>0 && k===f) r=i+1; } });
   d.getRange(r||last+1,1,1,3).setValues([[f,e.dep,e.arr]]);
 }
-function formulas(r){
+function formulas(sh,r,C){
+  const a1=k=>sh.getRange(r,C.indexOf(k)+1).getA1Notation().replace(/\d+/g,'');
   const f=(a,b)=>`=IF(OR(${a}${r}="",${b}${r}=""),"",TEXT(MOD(TIMEVALUE(SUBSTITUTE(${b}${r},"z",""))-TIMEVALUE(SUBSTITUTE(${a}${r},"z","")),1),"HH:mm"))`;
-  return {block:f('H','I'), air:f('K','L')};
+  return {block:f(a1('ro'),a1('ri')), air:f(a1('to'),a1('ld'))};
 }
 function write(sh,r,e){
   e.pic = picVal(e);
-  TEXT_COLS.forEach(k=>sh.getRange(r,K.indexOf(k)+1).setNumberFormat('@'));
-  K.forEach((k,i)=>{
+  const C = cols(sh);
+  TEXT_COLS.forEach(k=>sh.getRange(r,C.indexOf(k)+1).setNumberFormat('@'));
+  C.forEach((k,i)=>{
     if(k==='no'||k==='block'||k==='air'||e[k]===undefined) return;
     sh.getRange(r,i+1).setValue(e[k]);
   });
-  const f = formulas(r);
-  sh.getRange(r,K.indexOf('block')+1).setFormula(f.block);
-  sh.getRange(r,K.indexOf('air')+1).setFormula(f.air);
+  const f = formulas(sh,r,C);
+  sh.getRange(r,C.indexOf('block')+1).setFormula(f.block);
+  sh.getRange(r,C.indexOf('air')+1).setFormula(f.air);
+  saveFleet(e);
 }
 function add(sh,e){
   if(!e.id) e.id = newId();
@@ -289,7 +327,7 @@ function update(sh,r,e,refill){
 function delIds(sh,ids){
   const n = sh.getLastRow()-1, rows = [], done = [];
   if(n>=1){
-    const col = sh.getRange(2,K.indexOf('id')+1,n,1).getValues().map(r=>baseId(r[0]));
+    const col = sh.getRange(2,cols(sh).indexOf('id')+1,n,1).getValues().map(r=>baseId(r[0]));
     const seen = {};
     (ids||[]).forEach(x=>{
       const i = x&&x.id ? col.indexOf(baseId(x.id)) : -1;
@@ -304,10 +342,10 @@ function delIds(sh,ids){
 // (옛 방식) 행 삭제: 앱이 보낸 편명/날짜가 시트의 그 행과 같을 때만 삭제 (다르면 건너뜀). 삭제 후 no 열 다시 매김
 function del(sh,rows){
   const seen={}, list=(rows||[]).filter(x=>x&&x.row>=2&&!seen[x.row]&&(seen[x.row]=1)).sort((a,b)=>b.row-a.row);
-  const done=[], skipped=[], fi=K.indexOf('flt'), di=K.indexOf('date');
+  const done=[], skipped=[], C=cols(sh), fi=C.indexOf('flt'), di=C.indexOf('date');
   list.forEach(x=>{
     if(x.row>sh.getLastRow()){ skipped.push(x.row); return; }
-    const v = sh.getRange(x.row,1,1,K.length).getDisplayValues()[0];
+    const v = sh.getRange(x.row,1,1,C.length).getDisplayValues()[0];
     if(String(v[fi])!==String(x.flt) || String(v[di])!==String(x.date)){ skipped.push(x.row); return; }
     sh.deleteRow(x.row); done.push(x.row);
   });
@@ -349,6 +387,7 @@ function fill(e,useApi){
   KEYS.forEach(k=>{ if(e[k]) e[k]=String(e[k]).replace(AP,m=>iataOf(m)); });
   const a = useApi ? (lookup(e.flt,e.date)||{}) : {};
   Object.keys(a).forEach(k=>{ if(!e[k]) e[k]=a[k]; });
+  if(!e.ac && e.reg) e.ac = fleet()[regKey(e.reg)] || e.ac;
   if(!e.ro && e.to) e.ro = shift(e.to,-10);   // 임시: T/O -10분
   if(!e.ri && e.ld) e.ri = shift(e.ld, 10);   // 임시: L/D +10분
   return e;
@@ -378,7 +417,7 @@ function setup(){
   const made = [];
   const lg = mk(SHEET);
   if(lg.getLastRow()===0){
-    lg.getRange(1,1,1,K.length).setValues([K]);
+    lg.getRange(1,1,1,K.length+1).setValues([K.concat('AIRCRAFT')]);
     lg.setFrozenRows(1);
     TEXT_COLS.forEach(k=>lg.getRange(2,K.indexOf(k)+1,Math.max(lg.getMaxRows()-1,1),1).setNumberFormat('@'));
     made.push(SHEET);

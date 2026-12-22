@@ -57,7 +57,9 @@ input[type=time],input[type=date]{min-width:0;text-align:center}
 .g{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
 .g3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .g4{grid-template-columns:repeat(4,minmax(0,1fr))}
-.g>div,.g3>div,.g4>div{min-width:0}
+.g>div,.g3>div,.g4>div,.gd>div{min-width:0}
+.gd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px;gap:0 8px;align-items:end}
+#bdiv{padding:0}
 input,select,textarea{min-width:0;max-width:100%}
 input[type=time],input[type=date]{width:100%}
 .rw input{margin-top:6px}
@@ -139,3 +141,6 @@ button.ib.on{background:var(--acc);border-color:var(--acc);color:var(--onacc)}
 main,header{max-width:1024px;margin-left:auto;margin-right:auto}
 .pendb{display:inline-block;background:#49a498;color:#fff;font-weight:700;border-radius:6px;padding:1px 8px}
 .seg button.add{border-style:dashed;color:var(--mute)}
+/* 목록 카드: 구간 아래 G/A, DIV 표시 */
+.rt{display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.ev{display:flex;gap:4px}

@@ -39,13 +39,16 @@
  <main>
   <div class="g"><div><label>Flt No. *</label><input id="f_flt" placeholder="KE012" autocapitalize="characters"></div>
    <div><label>Date *</label><input id="f_date" type="date"></div></div>
-  <div class="g3">
+  <div class="g">
+   <div><label>REG</label><input id="f_reg" autocapitalize="characters"></div>
+   <div><label>A/C</label><input id="f_ac" autocapitalize="characters"></div></div>
+  <div class="gd">
    <div><label>DEP</label><input id="f_dep" autocapitalize="characters"></div>
    <div><label>ARR</label><input id="f_arr" autocapitalize="characters"></div>
-   <div><label>REG</label><input id="f_reg" autocapitalize="characters"></div></div>
-  <div class="g">
-   <div><label>DIV</label><input id="f_div"></div>
-   <div><label>G/A</label><input id="f_ga"></div></div>
+   <button type="button" id="bdiv" aria-label="G/A, DIV" aria-expanded="false">▾</button></div>
+  <div class="g hide" id="divBox">
+   <div><label>G/A</label><input id="f_ga" inputmode="numeric" autocomplete="off"></div>
+   <div><label>DIV</label><input id="f_div" autocapitalize="characters" autocomplete="off"></div></div>
   <div class="g">
    <div><label>Duty</label><div id="dutyBtns" class="seg"></div><input type="hidden" id="f_duty"></div>
    <div><label>Crew</label><select id="f_cmp"></select></div></div>
