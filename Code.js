@@ -8,8 +8,8 @@ const SHEET        = CFG.SHEET || 'LOG';            // 기본 시트 탭 이름
 const AIRPORTS_URL = CFG.AIRPORTS_URL || '';        // GitHub Pages의 airports.json 주소
 const BASE    = 'https://prod.api.market/api/v1/aedbx/aerodatabox';
 // 시트 컬럼 순서 (1행 헤더와 동일해야 함)
-const K = ['no','flt','date','reg','dep','arr','div','ro','ri','block','to','ld','air',
-           'night','inst','rwy','appr','ga','pfto','pfld','ma','duty','cmp','pic','remark','id'];
+const K = ['no','date','flt','ac','reg','dep','arr','div','ro','ri','block','to','ld','air',
+           'night','inst','pic','rwy','appr','ga','pfto','pfld','ma','duty','cmp','remark','id'];
 // 열 순서: S=pfto, T=pfld, U=ma, V=Duty, W=Crew(cmp), X=PIC, Y=Remark, Z=ID(비행마다 고유 ID)
 const TEXT_COLS = ['date','ro','ri','to','ld','pfto','pfld','pic','id'];
 // 시트의 열 구성: 열 순서가 아니라 1행 제목 이름으로 찾음 (대소문자·띄어쓰기·_ 무시)
