@@ -2,7 +2,7 @@ const $=s=>document.querySelector(s);
 const L=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},S=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
 const DEF={vro:10,vto:100,vair:200,vld:150,vri:10,hold:7};
 // 앱 버전. 저장소의 version.txt 숫자를 올리면 GitHub Actions가 이 줄을 자동으로 고침 (이 줄 형식은 그대로 둘 것)
-const APP_VERSION='1.0.9';
+const APP_VERSION='1.0.10';
 let sver=L('sver','');   // 서버 본 코드 버전. Sync 때 서버가 알려 줌(Code.js의 CODE_VERSION)
 // 버전 비교: a가 크면 1, 같으면 0, 작으면 -1 (점으로 나눠 숫자로 비교하므로 1.10.0 > 1.9.0)
 const cmpVer=(a,b)=>{const x=String(a||'').split('.').map(Number),y=String(b||'').split('.').map(Number);
@@ -22,8 +22,10 @@ const TK=['flt','date','reg','ac','dep','arr','div','duty','cmp','ro','ri','to',
 let duty=L('duty2',{pos:['CAP','F/O'],crew:[{n:'C+F',r:1},{n:'2C+1F',r:'2/3'},{n:'2C+2F',r:'1/2'}]});
 const rat=v=>{if(typeof v=='number')return v;const m=/^\s*(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)\s*$/.exec(v||'');return m?+m[1]/+m[2]:(parseFloat(v)||0)};
 // PIC = Block × 비율, Duty가 CAP이고 Crew가 선택됐을 때만 (분 단위 반올림). 아니면 null
+const zeroCrew=c=>{const x=duty.crew.find(z=>z.n==c);return !!x&&String(x.r).trim()!==''&&rat(x.r)===0};
 function picMin(block,d,c){
  const b=mins(block),x=duty.crew.find(z=>z.n==c);
+ if(b!=null&&zeroCrew(c))return 0;
  if(b==null||d!=='CAP'||!x)return null;
  return Math.round(b*rat(x.r));
 }
@@ -124,7 +126,7 @@ function status(extra){
 function items(){
  const a=pend.filter(p=>p.type=='add'&&pb(p)==book).map(p=>({...p.entry,block:diff(p.entry.ro,p.entry.ri),air:diff(p.entry.to,p.entry.ld),pid:p.id,wait:1}));
  const b=[...log].reverse().map(r=>({...r,wait:pend.some(p=>p.type=='update'&&pb(p)==book&&(r.id?p.rid==baseId(r.id):p.row==r.row))}));
- return [...a.reverse(),...b];
+ return [...a.reverse(),...b].map(r=>zeroCrew(r.cmp)?{...r,block:r.block&&'00:00',air:r.air&&'00:00'}:r);
 }
 const pfTag=(l,v)=>v?`<span class="pf">${l} <i class="chip${v=='1n'?' n':''}">${v=='1n'?'PF-N':'PF'}</i></span>`:'';
 function render(){
@@ -246,6 +248,7 @@ function shiftRows(b,done){
 function updDur(){
  $('#fblock').textContent=diff($('#f_ro').value,$('#f_ri').value)||'--:--';
  $('#fair').textContent=diff($('#f_to').value,$('#f_ld').value)||'--:--';
+if(zeroCrew($('#f_cmp').value))['fblock','fair'].forEach(i=>{const el=$('#'+i);if(el.textContent!='--:--')el.textContent='00:00'});
  const p=picMin(diff($('#f_ro').value,$('#f_ri').value),$('#f_duty').value,$('#f_cmp').value);
  $('#fpic').textContent=p==null?'--:--':hm(p);
 }
@@ -253,7 +256,7 @@ function openForm(r){
  cur=r?{pid:r.pid,row:r.pid?null:r.row}:{};
  $('#ftitle').textContent=r?(r.flt+' 수정'):'새 비행';
  TK.forEach(k=>{let v=r?r[k]||'':'';if(TIMEK.includes(k)||k=='night'||k=='inst')v=tv(v);$('#f_'+k).value=v});
- $('#f_ac').dataset.auto='0';showDiv(!!(r&&(r.ga||r.div)));if(r&&!r.ac)fillAc();
+ $('#f_ac').dataset.auto=$('#f_ac').dataset.user='0';showDiv(!!(r&&(r.ga||r.div)));if(r&&!r.ac)fillAc();
  renderDuty();$('#apprNew').classList.add('hide');
  const ap=parseAppr(r&&r.appr);apprSel=ap.type;etcOpen=types.etc.includes(apprSel);renderAppr();$('#f_apprRwy').value=ap.rwy;
  if(!r)$('#f_date').value=today();
@@ -266,10 +269,10 @@ function openForm(r){
 // REG가 목록에 있으면 기종 자동 입력. REG를 바꾸면 자동으로 넣었던 값은 지움
 function fillAc(){
  const a=$('#f_ac'),t=fleet[$('#f_reg').value.toUpperCase().replace(/\s/g,'')];
- if(t){a.value=t;a.dataset.auto='1'}else if(a.dataset.auto=='1'){a.value='';a.dataset.auto='0'}
+ if(t){a.value=t;a.dataset.auto='1';a.dataset.user='0'}else if(a.dataset.auto=='1'){a.value='';a.dataset.auto='0'}
 }
 $('#f_reg').addEventListener('input',fillAc);
-$('#f_ac').addEventListener('input',e=>{e.target.dataset.auto='0'});
+$('#f_ac').addEventListener('input',e=>{e.target.dataset.auto='0';e.target.dataset.user='1'});
 // DIV, G/A 칸 열고 닫기
 function showDiv(on){$('#divBox').classList.toggle('hide',!on);$('#bdiv').setAttribute('aria-expanded',on)}
 $('#bdiv').onclick=()=>showDiv($('#divBox').classList.contains('hide'));
@@ -283,15 +286,19 @@ function readForm(){
 }
 function save(refill){
  const e=readForm();if(!e.flt||!e.date)return alert('편명과 날짜를 입력하세요');
-  if(cur.pid){const p=pend.find(p=>p.id==cur.pid);e.id=p.entry.id||nid();p.entry=e}
+// 기종을 직접 고쳤으면 DATA 시트 목록도 바꾸도록 표시
+ if(e.ac&&$('#f_ac').dataset.user=='1')e.acSet=1;
+ const keepSet=o=>{if(o&&o.acSet&&o.reg==e.reg&&o.ac==e.ac)e.acSet=1};
+  if(cur.pid){const p=pend.find(p=>p.id==cur.pid);keepSet(p.entry);e.id=p.entry.id||nid();p.entry=e}
  else if(cur.row){
   const r=log.find(x=>x.row==cur.row);
+  pend.filter(p=>p.type=='update'&&pb(p)==book&&(r.id?p.rid==baseId(r.id):p.row==cur.row)).forEach(p=>keepSet(p.entry));
   pend=pend.filter(p=>!(p.type=='update'&&pb(p)==book&&(r.id?p.rid==baseId(r.id):p.row==cur.row)));
   pend.push({id:uid(),type:'update',book,row:cur.row,rid:baseId(r.id),bv:r.id?verOf(r.id):0,entry:e,refill:!!refill});
   Object.assign(r,e,{block:diff(e.ro,e.ri),air:diff(e.to,e.ld)});
  }else{e.id=nid();pend.push({id:uid(),type:'add',book,entry:e})}
  if(e.flt&&e.dep&&e.arr){routes[e.flt]={dep:e.dep,arr:e.arr};S('routes',routes)}
- if(e.reg&&e.ac&&!fleet[e.reg]){fleet[e.reg]=e.ac;S('fleet',fleet)}
+ if(e.reg&&e.ac&&(e.acSet||!fleet[e.reg])){fleet[e.reg]=e.ac;S('fleet',fleet)}
  S('pend',pend);saveLog();ym=e.date.slice(0,7);render();show('vlist');
 }
 async function call(action,body,ms){
@@ -341,7 +348,7 @@ async function sync(){
   const lr=await call('list',{sheet:book},20000);
   if(lr.books&&lr.books.length){books=lr.books;S('books',books)}
   if(lr.book)book=lr.book;S('book',book);log=lr.rows;saveLog();
-  if(lr.fleet){fleet=lr.fleet;pend.forEach(p=>{const e=p.entry;if(e&&e.reg&&e.ac&&!fleet[e.reg])fleet[e.reg]=e.ac});S('fleet',fleet)}
+  if(lr.fleet){fleet=lr.fleet;pend.forEach(p=>{const e=p.entry;if(e&&e.reg&&e.ac&&(e.acSet||!fleet[e.reg]))fleet[e.reg]=e.ac});S('fleet',fleet)}
   if(lr.routes){routes=lr.routes;S('routes',routes)}
   if(lr.duty&&lr.duty.pos&&lr.duty.crew&&lr.duty.crew.length){duty=lr.duty;S('duty2',duty);fillDuty()}
   status('공항 목록 확인 중…');await loadAirports();

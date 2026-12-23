@@ -1,7 +1,7 @@
 // ===== 공유 본 코드 (GitHub에서 받아 실행) =====
 // 토큰·API 키 같은 개인 설정은 사용자별 연결 코드의 CFG에 있고, 이 코드는 그 값만 받아 씀 (이 파일에는 비밀을 넣지 말 것)
 // 버전: 저장소의 version.txt 숫자를 올리면 GitHub Actions가 이 줄을 자동으로 고침 (이 줄 형식은 그대로 둘 것)
-const CODE_VERSION = '1.0.9';
+const CODE_VERSION = '1.0.10';
 const LEGACY_TOKEN = CFG.TOKEN ? String(CFG.TOKEN) : '';   // (예전 방식) 연결 코드에 TOKEN이 있으면 처음 한 번 그 값으로 등록. 지금은 ADMIN 시트에 저장
 const API_KEY      = CFG.API_KEY || '';
 const SHEET        = CFG.SHEET || 'LOG';            // 기본 시트 탭 이름
@@ -34,7 +34,7 @@ function fleet(){
   d.getRange(1,16,d.getLastRow(),2).getDisplayValues().forEach(r=>{ const k=regKey(r[0]); if(k) o[k]=String(r[1]).trim(); });
   return o;
 }
-// 목록에 없는 REG는 맨 아래에 추가. REG만 있고 기종이 비어 있으면 채움. 이미 있는 기종은 덮어쓰지 않음
+// 목록에 없는 REG는 맨 아래에 추가. REG만 있고 기종이 비어 있으면 채움. 앱에서 기종을 직접 고친 경우(acSet)에는 새 값으로 바꿈
 function saveFleet(e){
   const d = SpreadsheetApp.getActive().getSheetByName('DATA'), reg = regKey(e.reg);
   if(!d || !reg || !e.ac) return;
@@ -42,7 +42,7 @@ function saveFleet(e){
   let last = 0;
   for(let i=0;i<v.length;i++){
     const k = regKey(v[i][0]);
-    if(k===reg){ if(!String(v[i][1]).trim()) d.getRange(i+1,17).setValue(e.ac); return; }
+    if(k===reg){ if(!String(v[i][1]).trim() || (e.acSet && String(v[i][1]).trim()!==e.ac)) d.getRange(i+1,17).setValue(e.ac); return; }
     if(k) last = i+1;
   }
   d.getRange(last+1,16,1,2).setValues([[reg,e.ac]]);
@@ -286,20 +286,31 @@ function saveRoute(e){
     if(k){ last=i+1; if(i>0 && k===f) r=i+1; } });
   d.getRange(r||last+1,1,1,3).setValues([[f,e.dep,e.arr]]);
 }
-function formulas(sh,r,C){
+// DATA 시트 M열 값이 0인 Crew(예: EXTRA)는 Block, Air, Night, Inst, PIC를 00:00으로 기록 (M이 빈칸이면 해당 없음)
+function zeroCrew(n){
+  const c = n && dutyRows().find(r=>String(r[1]).trim()===n);
+  return !!c && ratioStr(c[2])!=='' && ratioNum(c[2])===0;
+}
+function formulas(sh,r,C,zero){
   const a1=k=>sh.getRange(r,C.indexOf(k)+1).getA1Notation().replace(/\d+/g,'');
   const f=(a,b)=>`=IF(OR(${a}${r}="",${b}${r}=""),"",TEXT(MOD(TIMEVALUE(SUBSTITUTE(${b}${r},"z",""))-TIMEVALUE(SUBSTITUTE(${a}${r},"z","")),1),"HH:mm"))`;
-  return {block:f(a1('ro'),a1('ri')), air:f(a1('to'),a1('ld'))};
+  const z=(a,b)=>`=IF(OR(${a}${r}="",${b}${r}=""),"","00:00")`, g = zero?z:f;
+  return {block:g(a1('ro'),a1('ri')), air:g(a1('to'),a1('ld'))};
 }
 function write(sh,r,e){
+  const zero = zeroCrew(e.cmp);
   e.pic = picVal(e);
+  if(zero){
+    e.pic = (e.ro && e.ri) ? '00:00' : '';
+    ['night','inst'].forEach(k=>{ if(e[k]) e[k]='00:00'; });
+  }
   const C = cols(sh);
   TEXT_COLS.forEach(k=>sh.getRange(r,C.indexOf(k)+1).setNumberFormat('@'));
   C.forEach((k,i)=>{
     if(k==='no'||k==='block'||k==='air'||e[k]===undefined) return;
     sh.getRange(r,i+1).setValue(e[k]);
   });
-  const f = formulas(sh,r,C);
+  const f = formulas(sh,r,C,zero);
   sh.getRange(r,C.indexOf('block')+1).setFormula(f.block);
   sh.getRange(r,C.indexOf('air')+1).setFormula(f.air);
   saveFleet(e);
